@@ -1,0 +1,32 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: mini-amazon
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      - containerPort: 80
+        hostPort: 80
+        protocol: TCP
+      - containerPort: 443
+        hostPort: 443
+        protocol: TCP
+      - containerPort: 3001
+        hostPort: 3001
+        protocol: TCP
+      - containerPort: 3002
+        hostPort: 3002
+        protocol: TCP
+      - containerPort: 3003
+        hostPort: 3003
+        protocol: TCP
+      - containerPort: 3004
+        hostPort: 3004
+        protocol: TCP
+  - role: worker
+  - role: worker

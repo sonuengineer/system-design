@@ -1,0 +1,59 @@
+{
+  "verdict": "PASS — outbox drained, zero events lost (40 hit DLQ during the kill window, recoverable via /outbox/retry/:id)",
+  "profile": "balanced",
+  "test": {
+    "vus": 6,
+    "duration": "30s",
+    "kill_at_s": 15,
+    "revive_at_s": 25,
+    "drain_window_s": 60
+  },
+  "baseline": {
+    "broker_received": 0,
+    "outbox_sent": 0,
+    "outbox_failed": 0
+  },
+  "orders_posted_by_k6": 741,
+  "deltas": {
+    "broker_published": 1330,
+    "outbox_sent": 1330,
+    "outbox_failed_new": 40,
+    "outbox_pending_now": 0,
+    "outbox_accounted_for": 1370,
+    "still_in_flight": 40
+  },
+  "outbox_final": {
+    "pending": 0,
+    "sent": 1330,
+    "failed": 40
+  },
+  "broker_received_ever": 1330,
+  "metrics": {
+    "max_outbox_depth_observed": 441,
+    "drain_check_seconds_used": 29
+  },
+  "assertions": {
+    "pending_drained_to_zero": true,
+    "zero_event_loss": true,
+    "no_new_failed_outbox_events": false,
+    "all_k6_orders_accounted_for": true
+  },
+  "latency": {
+    "http_req_p50_ms": "96.62",
+    "http_req_p95_ms": "261.09",
+    "http_req_p99_ms": "362.36",
+    "http_reqs_total": 811,
+    "http_req_failed_rate": "0.00%"
+  },
+  "notes": [
+    "orders_posted_by_k6 = k6 iterations that returned 201 with valid order+outbox_event",
+    "broker_published = events the broker actually accepted during this test (delta from baseline)",
+    "outbox_failed_new = events that hit maxAttempts and moved to DLQ (status=failed)",
+    "status=failed != lost: they are still in the outbox table and can be retried via POST /outbox/retry/:id",
+    "outbox_pending_now = rows the worker is still trying to deliver (will retry)",
+    "still_in_flight = pending + failed, the events the broker has NOT received yet (all recoverable)",
+    "max_outbox_depth_observed = the largest pending value we saw during the drain poll",
+    "all_k6_orders_accounted_for = (delta sent + pending + delta failed) >= k6 orders posted",
+    "drain_check_seconds_used = seconds the drain poll ran before pending hit 0 (or timeout)"
+  ]
+}

@@ -1,0 +1,63 @@
+services:
+  proxy:
+    build: ./app
+    ports:
+      - "4000:4000"
+    environment:
+      - PORT=4000
+      - NODES=redis1:3000,redis2:3000,redis3:3000
+    command: ["node", "proxy.js"]
+    depends_on:
+      - redis1
+      - redis2
+      - redis3
+    networks:
+      - ch-net
+
+  redis1:
+    build: ./app
+    ports:
+      - "3001:3000"
+    environment:
+      - PORT=3000
+      - INSTANCE_ID=redis1
+    networks:
+      - ch-net
+
+  redis2:
+    build: ./app
+    ports:
+      - "3002:3000"
+    environment:
+      - PORT=3000
+      - INSTANCE_ID=redis2
+    networks:
+      - ch-net
+
+  redis3:
+    build: ./app
+    ports:
+      - "3003:3000"
+    environment:
+      - PORT=3000
+      - INSTANCE_ID=redis3
+    networks:
+      - ch-net
+
+  k6:
+    image: grafana/k6:latest
+    profiles:
+      - load-test
+    environment:
+      - K6_BASE_URL=http://proxy:4000
+    volumes:
+      - ./test.js:/test.js
+    command: run /test.js
+    networks:
+      - ch-net
+    depends_on:
+      - proxy
+
+networks:
+  ch-net:
+    driver: bridge

@@ -1,0 +1,168 @@
+version: "3.8"
+
+services:
+  # ── Message Broker ──
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v23.2.17
+    container_name: redpanda
+    command:
+      - redpanda
+      - start
+      - --smp=1
+      - --memory=1G
+      - --reserve-memory=0M
+      - --node-id=0
+      - --kafka-addr=PLAINTEXT://0.0.0.0:29092,OUTSIDE://0.0.0.0:9092
+      - --advertise-kafka-addr=PLAINTEXT://redpanda:29092,OUTSIDE://localhost:9092
+      - --rpc-addr=0.0.0.0:33145
+      - --advertise-rpc-addr=redpanda:33145
+      - --pandaproxy-addr=0.0.0.0:8082
+      - --advertise-pandaproxy-addr=redpanda:8082
+      - --schema-registry-addr=0.0.0.0:8081
+      - --advertise-schema-registry-addr=redpanda:8081
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+      - "8081:8081"
+      - "8082:8082"
+      - "9644:9644"
+    volumes:
+      - redpanda_data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster info || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - kafka-net
+
+  redpanda-console:
+    image: docker.redpanda.com/redpandadata/console:v2.3.4
+    container_name: redpanda-console
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_BROKERS: "redpanda:29092"
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    networks:
+      - kafka-net
+
+  # ── Shared Kafka Config Volume ──
+  kafka-shared:
+    image: alpine:3.18
+    container_name: kafka-shared
+    command: >
+      sh -c "mkdir -p /shared && echo 'shared' > /shared/.exists && tail -f /dev/null"
+    volumes:
+      - kafka-shared:/shared
+
+  # ── Order Service (Producer) ──
+  order-service:
+    build:
+      context: ./app/order-service
+    container_name: order-service
+    ports:
+      - "3001:3001"
+    environment:
+      PORT: 3001
+      INSTANCE_ID: "order-service"
+      KAFKA_BROKER: "redpanda:29092"
+      KAFKA_CLIENT_ID: "order-service"
+    volumes:
+      - ./app/shared:/app/shared
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    networks:
+      - kafka-net
+
+  # ── Email Service (Consumer) ──
+  email-service:
+    build:
+      context: ./app/email-service
+    container_name: email-service
+    ports:
+      - "3002:3002"
+    environment:
+      PORT: 3002
+      INSTANCE_ID: "email-service"
+      KAFKA_BROKER: "redpanda:29092"
+      KAFKA_CLIENT_ID: "email-service"
+    volumes:
+      - ./app/shared:/app/shared
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    networks:
+      - kafka-net
+
+  # ── Inventory Service (Consumer) ──
+  inventory-service:
+    build:
+      context: ./app/inventory-service
+    container_name: inventory-service
+    ports:
+      - "3003:3003"
+    environment:
+      PORT: 3003
+      INSTANCE_ID: "inventory-service"
+      KAFKA_BROKER: "redpanda:29092"
+      KAFKA_CLIENT_ID: "inventory-service"
+    volumes:
+      - ./app/shared:/app/shared
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    networks:
+      - kafka-net
+
+  # ── Analytics Service (Consumer) ──
+  analytics-service:
+    build:
+      context: ./app/analytics-service
+    container_name: analytics-service
+    ports:
+      - "3004:3004"
+    environment:
+      PORT: 3004
+      INSTANCE_ID: "analytics-service"
+      KAFKA_BROKER: "redpanda:29092"
+      KAFKA_CLIENT_ID: "analytics-service"
+    volumes:
+      - ./app/shared:/app/shared
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    networks:
+      - kafka-net
+
+  # ── k6 Load Test (optional, run with --profile load-test) ──
+  k6:
+    image: grafana/k6:latest
+    container_name: k6
+    profiles:
+      - load-test
+    volumes:
+      - ./test.js:/test.js:ro
+    environment:
+      KAFKA_BROKER: "redpanda:29092"
+      ORDER_SERVICE_URL: "http://order-service:3001"
+    command: run /test.js
+    depends_on:
+      order-service:
+        condition: service_started
+      redpanda:
+        condition: service_healthy
+    networks:
+      - kafka-net
+
+networks:
+  kafka-net:
+    driver: bridge
+
+volumes:
+  redpanda_data:
+  kafka-shared:

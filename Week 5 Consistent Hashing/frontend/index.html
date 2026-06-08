@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Consistent Hashing Dashboard</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0f172a; color: #e2e8f0; min-height: 100vh;
+  }
+  .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+  header {
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    padding: 24px; border-radius: 16px; margin-bottom: 24px;
+    border: 1px solid #334155;
+  }
+  header h1 { font-size: 28px; color: #38bdf8; margin-bottom: 4px; }
+  header p { color: #94a3b8; font-size: 14px; }
+  .stats-row {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px; margin-bottom: 24px;
+  }
+  .stat-card {
+    background: #1e293b; border: 1px solid #334155; border-radius: 12px;
+    padding: 16px; text-align: center;
+  }
+  .stat-card .label { font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; }
+  .stat-card .value { font-size: 24px; font-weight: 700; color: #38bdf8; margin-top: 4px; }
+  .stat-card .value.green { color: #4ade80; }
+  .stat-card .value.yellow { color: #facc15; }
+  .stat-card .value.red { color: #f87171; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  @media (max-width: 900px) { .row { grid-template-columns: 1fr; } }
+  .card {
+    background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px;
+  }
+  .card h2 { font-size: 16px; color: #38bdf8; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .card h2 .badge {
+    font-size: 10px; background: #334155; color: #94a3b8; padding: 2px 8px;
+    border-radius: 99px; font-weight: 400;
+  }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .controls button {
+    padding: 8px 16px; border: 1px solid #334155; border-radius: 8px;
+    background: #0f172a; color: #e2e8f0; cursor: pointer; font-size: 13px;
+    transition: all 0.15s;
+  }
+  .controls button:hover { background: #334155; border-color: #38bdf8; }
+  .controls button.primary { background: #0284c7; border-color: #0284c7; color: white; }
+  .controls button.primary:hover { background: #0369a1; }
+  .controls button.danger { background: #dc2626; border-color: #dc2626; color: white; }
+  .controls button.danger:hover { background: #b91c1c; }
+  .controls button.success { background: #16a34a; border-color: #16a34a; color: white; }
+  .controls button.success:hover { background: #15803d; }
+  .controls input {
+    padding: 8px 12px; border: 1px solid #334155; border-radius: 8px;
+    background: #0f172a; color: #e2e8f0; font-size: 13px; flex: 1; min-width: 120px;
+  }
+  .ring-visual { display: flex; justify-content: center; margin: 20px 0; }
+  .ring-svg { width: 320px; height: 320px; }
+  .bar-chart { margin-top: 12px; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .bar-label { width: 80px; font-size: 12px; color: #94a3b8; text-align: right; }
+  .bar-track { flex: 1; height: 20px; background: #0f172a; border-radius: 99px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
+  .bar-count { width: 40px; font-size: 12px; color: #64748b; }
+  .history-log { max-height: 300px; overflow-y: auto; font-size: 12px; font-family: monospace; }
+  .history-log div { padding: 4px 0; border-bottom: 1px solid #1e293b; color: #94a3b8; }
+  .theory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+  .theory-card {
+    background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 16px;
+  }
+  .theory-card h3 { font-size: 13px; color: #38bdf8; margin-bottom: 8px; }
+  .theory-card p { font-size: 12px; color: #94a3b8; line-height: 1.5; }
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; padding: 12px 20px; border-radius: 8px;
+    font-size: 13px; z-index: 100; animation: slideIn 0.3s ease;
+    background: #1e293b; border: 1px solid #334155; color: #e2e8f0;
+  }
+  .toast.success { border-color: #16a34a; }
+  .toast.error { border-color: #dc2626; }
+  .toast.info { border-color: #0284c7; }
+  @keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .log-entry { padding: 6px 8px; border-radius: 4px; background: #0f172a; border-left: 3px solid #334155; margin-bottom: 4px; }
+  .node-tag {
+    display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600;
+  }
+  .node-redis1 { background: #1e3a5f; color: #60a5fa; }
+  .node-redis2 { background: #3b1f3b; color: #c084fc; }
+  .node-redis3 { background: #1e3a2f; color: #4ade80; }
+  .node-redis4 { background: #3b3a1f; color: #facc15; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🌀 Consistent Hashing Dashboard</h1>
+    <p>Map keys to nodes on a virtual ring. Add/remove nodes and watch minimal key redistribution.</p>
+  </header>
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="label">Nodes</div><div class="value" id="nodeCount">0</div></div>
+    <div class="stat-card"><div class="label">Virtual Nodes</div><div class="value" id="vnodeCount">0</div></div>
+    <div class="stat-card"><div class="label">Keys Stored</div><div class="value green" id="keyCount">0</div></div>
+    <div class="stat-card"><div class="label">Avg Duration</div><div class="value yellow" id="avgDuration">0ms</div></div>
+  </div>
+
+  <div class="row">
+    <div class="card">
+      <h2>&#x1f3af; Controls</h2>
+      <div class="controls">
+        <button class="primary" onclick="mapDemoKeys()">Map Demo Keys</button>
+        <button class="danger" onclick="removeNode()">Remove redis2</button>
+        <button class="success" onclick="addNode()">Add redis4</button>
+        <button onclick="refreshRing()">&#x27f3; Refresh</button>
+      </div>
+      <div class="controls">
+        <input type="text" id="customKey" placeholder="Custom key..." />
+        <button class="primary" onclick="setCustomKey()">Set Key</button>
+      </div>
+      <div class="ring-visual">
+        <svg class="ring-svg" viewBox="0 0 320 320" id="ringSvg">
+          <circle cx="160" cy="160" r="130" fill="none" stroke="#334155" stroke-width="2"/>
+          <circle cx="160" cy="160" r="130" fill="none" stroke="#1e293b" stroke-width="12"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>&#x1f4ca; Distribution</h2>
+      <div class="bar-chart" id="barChart"></div>
+      <h2 style="margin-top:20px">&#x1f4cb; Key Mapping</h2>
+      <div id="keyMapping"><p style="color:#64748b;font-size:13px">Click "Map Demo Keys" to see mapping</p></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="card">
+      <h2>&#x1f4dc; Request Log <span class="badge" id="logCount">0</span></h2>
+      <div class="controls">
+        <input type="text" id="autoKey" placeholder="Auto-fire key..." value="user" />
+        <button onclick="toggleAutoFire()" id="autoFireBtn">&#x25b6; Auto-Fire</button>
+        <button onclick="burstKeys()">&#x1f525; Burst 20</button>
+        <button onclick="clearLog()">Clear</button>
+      </div>
+      <div class="history-log" id="requestLog"><p style="color:#64748b">No requests yet</p></div>
+    </div>
+
+    <div class="card">
+      <h2>&#x1f9e0; Theory</h2>
+      <div class="theory-grid">
+        <div class="theory-card">
+          <h3>Hash Ring</h3>
+          <p>Both nodes and keys are hashed onto a circular ring. Each key is stored on the nearest node clockwise. This eliminates the need for remapping all keys when nodes change.</p>
+        </div>
+        <div class="theory-card">
+          <h3>Virtual Nodes</h3>
+          <p>Each physical node has multiple virtual nodes on the ring (default: 10). This improves distribution uniformity and reduces the impact of any single node's position.</p>
+        </div>
+        <div class="theory-card">
+          <h3>Minimal Movement</h3>
+          <p>When a node is added or removed, only keys in the affected region need remapping. With N nodes, only ~1/N of keys move -- a huge improvement over hash % N.</p>
+        </div>
+        <div class="theory-card">
+          <h3>Real-World Use</h3>
+          <p>Amazon DynamoDB, Cassandra, Redis Cluster, and Discord all use consistent hashing for data partitioning. It enables seamless horizontal scaling with minimal data movement.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PROXY = "http://localhost:4000";
+let autoTimer = null;
+let totalDuration = 0;
+let requestCount = 0;
+
+const NODE_COLORS = { redis1: "#60a5fa", redis2: "#c084fc", redis3: "#4ade80", redis4: "#facc15" };
+const DEMO_KEYS = ["User1","User2","User3","User4","User5","User6","User7","User8",
+  "alice","bob","charlie","dave","eve","frank","grace","henry"];
+
+async function api(method, path, body) {
+  const opts = { method, headers: {} };
+  if (body) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+  const res = await fetch(PROXY + path, opts);
+  return res.json();
+}
+
+async function refreshRing() {
+  try {
+    const data = await api("GET", "/ring");
+    document.getElementById("nodeCount").textContent = data.nodes.length;
+    document.getElementById("vnodeCount").textContent = data.virtualNodes;
+    const totalKeys = Object.values(data.distribution).reduce((a, b) => a + b, 0);
+    document.getElementById("keyCount").textContent = totalKeys;
+    renderRing(data);
+    renderBars(data.distribution);
+    renderMapping(data.nodeKeys);
+  } catch (e) {
+    document.getElementById("nodeCount").textContent = "Connection error";
+  }
+}
+
+function renderRing(data) {
+  const svg = document.getElementById("ringSvg");
+  svg.querySelectorAll(".arc, .node-dot, .node-label, .key-dot").forEach(el => el.remove());
+
+  const cx = 160, cy = 160, r = 130;
+  const segments = data.segments || [];
+  const maxSpan = segments.reduce((m, s) => Math.max(m, s.span), 1);
+
+  segments.forEach(seg => {
+    const startAngle = (seg.startHash / 0xFFFFFFFFFFFF) * 2 * Math.PI - Math.PI/2;
+    const endAngle = (seg.endHash / 0xFFFFFFFFFFFF) * 2 * Math.PI - Math.PI/2;
+    const frac = seg.span / maxSpan;
+    const arc = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    const x1 = cx + r * Math.cos(startAngle), y1 = cy + r * Math.sin(startAngle);
+    const x2 = cx + r * Math.cos(endAngle), y2 = cy + r * Math.sin(endAngle);
+    const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
+    arc.setAttribute("d", "M " + x1 + " " + y1 + " A " + r + " " + r + " 0 " + largeArc + " 1 " + x2 + " " + y2);
+    arc.setAttribute("stroke", NODE_COLORS[seg.node] || "#64748b");
+    arc.setAttribute("stroke-width", Math.max(4, 4 + frac * 8));
+    arc.setAttribute("fill", "none");
+    arc.setAttribute("opacity", "0.7");
+    arc.classList.add("arc");
+    svg.appendChild(arc);
+  });
+
+  data.nodes.forEach((node, i) => {
+    const angle = (i / data.nodes.length) * 2 * Math.PI - Math.PI/2;
+    const x = cx + (r + 20) * Math.cos(angle);
+    const y = cy + (r + 20) * Math.sin(angle);
+    const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    text.setAttribute("x", x);
+    text.setAttribute("y", y);
+    text.setAttribute("text-anchor", "middle");
+    text.setAttribute("dominant-baseline", "central");
+    text.setAttribute("fill", NODE_COLORS[node] || "#94a3b8");
+    text.setAttribute("font-size", "12");
+    text.setAttribute("font-weight", "600");
+    text.textContent = node;
+    text.classList.add("node-label");
+    svg.appendChild(text);
+    const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    dot.setAttribute("cx", cx + r * Math.cos(angle));
+    dot.setAttribute("cy", cy + r * Math.sin(angle));
+    dot.setAttribute("r", "6");
+    dot.setAttribute("fill", NODE_COLORS[node] || "#64748b");
+    dot.classList.add("node-dot");
+    svg.appendChild(dot);
+  });
+}
+
+function renderBars(distribution) {
+  const chart = document.getElementById("barChart");
+  const maxVal = Math.max(...Object.values(distribution), 1);
+  const colors = { redis1: "#60a5fa", redis2: "#c084fc", redis3: "#4ade80", redis4: "#facc15" };
+  chart.innerHTML = "";
+  Object.entries(distribution).forEach(([node, count]) => {
+    const pct = maxVal > 0 ? (count / maxVal * 100) : 0;
+    const bar = document.createElement("div"); bar.className = "bar-row";
+    bar.innerHTML = '<div class="bar-label"><span class="node-tag node-' + node + '">' + node + '</span></div>' +
+      '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;background:' + (colors[node] || "#64748b") + '"></div></div>' +
+      '<div class="bar-count">' + count + '</div>';
+    chart.appendChild(bar);
+  });
+}
+
+function renderMapping(nodeKeys) {
+  const el = document.getElementById("keyMapping");
+  const colors = { redis1: "#60a5fa", redis2: "#c084fc", redis3: "#4ade80", redis4: "#facc15" };
+  let html = "";
+  Object.entries(nodeKeys).forEach(([node, keys]) => {
+    html += '<div style="margin-bottom:8px">';
+    html += '<span class="node-tag node-' + node + '">' + node + ' (' + keys.length + ')</span>';
+    html += '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">';
+    keys.forEach(k => {
+      html += '<span style="background:#0f172a;padding:2px 8px;border-radius:4px;font-size:11px;color:#e2e8f0;border:1px solid ' + (colors[node] || "#334155") + '">' + k + '</span>';
+    });
+    html += '</div></div>';
+  });
+  el.innerHTML = html || '<p style="color:#64748b;font-size:13px">No keys mapped</p>';
+}
+
+async function mapDemoKeys() {
+  await api("POST", "/map-keys", { keys: DEMO_KEYS });
+  refreshRing();
+}
+
+async function removeNode() {
+  await api("POST", "/remove-node/redis2");
+  refreshRing();
+}
+
+async function addNode() {
+  await api("POST", "/add-node", { nodeId: "redis4", host: "redis4", port: 3000 });
+  refreshRing();
+}
+
+async function setCustomKey() {
+  const key = document.getElementById("customKey").value.trim();
+  if (!key) return;
+  const result = await api("POST", "/set", { key, value: "value-" + key });
+  logRequest(result);
+  refreshRing();
+}
+
+async function fireSingleRequest(key) {
+  const value = "val-" + Math.random().toString(36).substring(7);
+  const start = performance.now();
+  try {
+    const result = await api("POST", "/set", { key, value });
+    result._duration = performance.now() - start;
+    logRequest(result);
+    refreshRing();
+  } catch (e) {}
+}
+
+function toggleAutoFire() {
+  const btn = document.getElementById("autoFireBtn");
+  const key = document.getElementById("autoKey").value.trim() || "user";
+  if (autoTimer) {
+    clearInterval(autoTimer); autoTimer = null;
+    btn.textContent = "Auto-Fire"; btn.className = "primary";
+  } else {
+    autoTimer = setInterval(() => fireSingleRequest(key + Math.floor(Math.random() * 100)), 800);
+    btn.textContent = "Stop"; btn.className = "danger";
+  }
+}
+
+function burstKeys() {
+  const base = document.getElementById("autoKey").value.trim() || "user";
+  for (let i = 0; i < 20; i++) {
+    setTimeout(() => fireSingleRequest(base + Math.floor(Math.random() * 1000)), i * 100);
+  }
+}
+
+function logRequest(result) {
+  const log = document.getElementById("requestLog");
+  if (log.querySelector("p")) log.innerHTML = "";
+  const duration = result._duration !== undefined ? result._duration.toFixed(0) + "ms" : (result.duration || "?");
+  const node = result.routedTo || "?";
+  totalDuration += parseInt(duration);
+  requestCount++;
+  document.getElementById("avgDuration").textContent = (totalDuration / requestCount).toFixed(0) + "ms";
+  const entry = document.createElement("div");
+  entry.className = "log-entry";
+  entry.innerHTML = result.key + ' &#x2192; <span class="node-tag node-' + node + '">' + node + '</span> ' + duration;
+  log.insertBefore(entry, log.firstChild);
+  document.getElementById("logCount").textContent = requestCount;
+}
+
+function clearLog() {
+  document.getElementById("requestLog").innerHTML = '<p style="color:#64748b">No requests yet</p>';
+  requestCount = 0; totalDuration = 0;
+  document.getElementById("avgDuration").textContent = "0ms";
+  document.getElementById("logCount").textContent = "0";
+}
+
+refreshRing();
+</script>
+</body>
+</html>

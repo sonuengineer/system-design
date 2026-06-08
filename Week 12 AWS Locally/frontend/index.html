@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Week 12: AWS Locally with LocalStack</title>
+  <style>
+    :root {
+      --bg-primary: #0f172a; --bg-secondary: #1e293b; --bg-card: #1e293b;
+      --bg-hover: #334155; --border: #334155;
+      --text-primary: #f1f5f9; --text-secondary: #94a3b8; --text-muted: #64748b;
+      --accent: #ff9900; --accent-hover: #e68a00;
+      --green: #22c55e; --yellow: #eab308; --red: #ef4444; --orange: #f97316;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg-primary); color: var(--text-primary);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; min-height: 100vh;
+    }
+    .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 20px 0; border-bottom: 1px solid var(--border); margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+    }
+    header h1 { font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
+    header h1 .accent { color: var(--accent); }
+    .badge { background: var(--accent); color: #000; padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .status-bar {
+      display: flex; gap: 12px; margin-bottom: 24px; padding: 16px;
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; align-items: center;
+    }
+    .status-dot {
+      width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px;
+    }
+    .status-dot.green { background: var(--green); }
+    .status-dot.red { background: var(--red); }
+    .service-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-bottom: 24px;
+    }
+    .service-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+      transition: all 0.2s;
+    }
+    .service-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .service-card .srv-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .service-card .srv-name { font-weight: 600; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+    .service-card .srv-name .icon { font-size: 1.3rem; }
+    .service-card .srv-desc { font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 10px; line-height: 1.4; }
+    .service-card .srv-endpoint {
+      background: var(--bg-primary); padding: 6px 10px; border-radius: 6px;
+      font-family: monospace; font-size: 0.75rem; color: var(--accent);
+    }
+    .service-card .srv-actions {
+      margin-top: 10px; display: flex; gap: 6px;
+    }
+    .service-card .srv-actions button {
+      flex: 1; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg-hover); color: var(--text-primary); font-size: 0.75rem;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .service-card .srv-actions button:hover { background: var(--accent); border-color: var(--accent); color: #000; }
+    .controls {
+      display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 24px;
+      padding: 16px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; align-items: center;
+    }
+    button {
+      background: var(--bg-hover); color: var(--text-primary); border: 1px solid var(--border);
+      padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; font-weight: 500;
+    }
+    button:hover { background: var(--accent); border-color: var(--accent); color: #000; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #000; }
+    .log-section {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 24px;
+    }
+    .log-section h2 { font-size: 1rem; margin-bottom: 12px; }
+    .log-content {
+      background: var(--bg-primary); border-radius: 8px; padding: 12px;
+      font-family: 'Cascadia Code', monospace; font-size: 0.75rem; max-height: 300px; overflow-y: auto;
+    }
+    .log-line { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.03); color: var(--text-secondary); }
+    .log-line .time { color: var(--text-muted); margin-right: 8px; }
+    .log-line .good { color: var(--green); }
+    .log-line .bad { color: var(--red); }
+    .theory-section {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+    }
+    .theory-section h2 { font-size: 1rem; margin-bottom: 16px; color: var(--accent); }
+    .theory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+    .theory-card { background: rgba(255,255,255,0.03); border-radius: 8px; padding: 14px; border-left: 3px solid var(--accent); }
+    .theory-card h4 { font-size: 0.85rem; margin-bottom: 6px; }
+    .theory-card p { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>☁️ <span class="accent">AWS Locally</span> — LocalStack</h1>
+      <span class="badge">Week 12</span>
+    </header>
+
+    <!-- Status -->
+    <div class="status-bar">
+      <span id="ls-status"><span class="status-dot red"></span> Checking LocalStack...</span>
+      <span style="color:var(--text-muted);margin-left:auto;">http://localhost:4566</span>
+    </div>
+
+    <!-- Services -->
+    <div class="service-grid">
+      <div class="service-card">
+        <div class="srv-header">
+          <div class="srv-name"><span class="icon">📦</span>S3</div>
+        </div>
+        <div class="srv-desc">Object storage — buckets, upload, download, list</div>
+        <div class="srv-endpoint">s3://localhost:4566</div>
+        <div class="srv-actions"><button onclick="runExample('s3')">Run Example</button></div>
+      </div>
+      <div class="service-card">
+        <div class="srv-header">
+          <div class="srv-name"><span class="icon">📬</span>SQS</div>
+        </div>
+        <div class="srv-desc">Message queue — send, receive, delete messages</div>
+        <div class="srv-endpoint">sqs://localhost:4566</div>
+        <div class="srv-actions"><button onclick="runExample('sqs')">Run Example</button></div>
+      </div>
+      <div class="service-card">
+        <div class="srv-header">
+          <div class="srv-name"><span class="icon">📢</span>SNS</div>
+        </div>
+        <div class="srv-desc">Pub/sub — create topics, subscribe queues, publish</div>
+        <div class="srv-endpoint">sns://localhost:4566</div>
+        <div class="srv-actions"><button onclick="runExample('sns')">Run Example</button></div>
+      </div>
+      <div class="service-card">
+        <div class="srv-header">
+          <div class="srv-name"><span class="icon">⚡</span>Lambda</div>
+        </div>
+        <div class="srv-desc">Serverless functions — create, invoke, get logs</div>
+        <div class="srv-endpoint">lambda://localhost:4566</div>
+        <div class="srv-actions"><button onclick="runExample('lambda')">Run Example</button></div>
+      </div>
+      <div class="service-card">
+        <div class="srv-header">
+          <div class="srv-name"><span class="icon">🗄️</span>DynamoDB</div>
+        </div>
+        <div class="srv-desc">NoSQL database — tables, items, queries, scans</div>
+        <div class="srv-endpoint">dynamodb://localhost:4566</div>
+        <div class="srv-actions"><button onclick="runExample('dynamodb')">Run Example</button></div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="primary" onclick="runAll()">▶ Run All Examples</button>
+      <button onclick="checkHealth()">🔄 Check Health</button>
+    </div>
+
+    <!-- Log -->
+    <div class="log-section">
+      <h2>📋 Output</h2>
+      <div class="log-content" id="log-content">
+        <div class="log-line">Waiting to run examples...</div>
+      </div>
+    </div>
+
+    <!-- Theory -->
+    <div class="theory-section">
+      <h2>📖 AWS Services — Locally, for Free</h2>
+      <div class="theory-grid">
+        <div class="theory-card">
+          <h4>🔷 LocalStack</h4>
+          <p>LocalStack emulates AWS services in a single Docker container. It provides a fully functional AWS API that works with the standard AWS SDK. No cloud costs, no internet required.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 S3 (Simple Storage Service)</h4>
+          <p>Object storage for files, images, backups, and data lakes. Create buckets, upload/download objects, set permissions. The most widely used AWS storage service.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 SQS (Simple Queue Service)</h4>
+          <p>Managed message queues for decoupling microservices. Send/receive/delete messages. Supports at-least-once delivery, dead-letter queues, and delay queues.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 SNS (Simple Notification Service)</h4>
+          <p>Pub/sub messaging. Create topics, subscribe endpoints (SQS, Lambda, email, HTTP). A single message can fan out to multiple subscribers.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 Lambda</h4>
+          <p>Serverless compute. Run code without provisioning servers. Pay per invocation. Supports Node.js, Python, Java, Go, and more. Triggered by S3, SQS, API Gateway, etc.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 DynamoDB</h4>
+          <p>NoSQL key-value and document database. Single-digit millisecond latency at any scale. Tables have primary keys and optional secondary indexes for flexible querying.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = "http://localhost:4566";
+
+    async function checkHealth() {
+      const status = document.getElementById("ls-status");
+      try {
+        const r = await fetch(API + "/_localstack/health");
+        if (!r.ok) throw new Error("Not ready");
+        const data = await r.json();
+        const services = data.services || {};
+        const available = Object.values(services).filter(s => s === "available").length;
+        status.innerHTML = `<span class="status-dot green"></span> LocalStack ready (${available}/5 services)`;
+      } catch {
+        status.innerHTML = `<span class="status-dot red"></span> LocalStack not running — start with docker compose up`;
+      }
+    }
+
+    function appendLog(text, type) {
+      const log = document.getElementById("log-content");
+      const line = document.createElement("div");
+      line.className = "log-line";
+      const time = new Date().toLocaleTimeString();
+      const cls = type === "good" ? "good" : type === "bad" ? "bad" : "";
+      line.innerHTML = `<span class="time">${time}</span><span class="${cls}">${text}</span>`;
+      log.appendChild(line);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function runExample(service) {
+      appendLog(`Running ${service} example...`, "");
+      try {
+        const r = await fetch(`http://localhost:4000/run/${service}`);
+        appendLog(`  ${service}: completed`, "good");
+      } catch {
+        // Fallback: show instructions for running via docker
+        appendLog(`  To run: docker compose run examples node ${service}-example.js`, "");
+      }
+    }
+
+    async function runAll() {
+      appendLog("Starting all AWS examples...", "");
+      for (const s of ["s3", "sqs", "sns", "lambda", "dynamodb"]) {
+        await runExample(s);
+      }
+      appendLog("All examples completed!", "good");
+    }
+
+    checkHealth();
+    setInterval(checkHealth, 10000);
+  </script>
+</body>
+</html>

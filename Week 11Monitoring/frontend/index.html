@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Week 11: Monitoring with Prometheus + Grafana</title>
+  <style>
+    :root {
+      --bg-primary: #0f172a; --bg-secondary: #1e293b; --bg-card: #1e293b;
+      --bg-hover: #334155; --border: #334155;
+      --text-primary: #f1f5f9; --text-secondary: #94a3b8; --text-muted: #64748b;
+      --accent: #ef4444; --accent-hover: #dc2626;
+      --green: #22c55e; --yellow: #eab308; --red: #ef4444; --orange: #f97316;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg-primary); color: var(--text-primary);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+    }
+    .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 20px 0; border-bottom: 1px solid var(--border); margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+    }
+    header h1 { font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
+    header h1 .accent { color: var(--accent); }
+    .badge { background: var(--accent); color: white; padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .metrics-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 24px;
+    }
+    .metric-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    }
+    .metric-card .label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; }
+    .metric-card .value { font-size: 2rem; font-weight: 700; margin-top: 4px; }
+    .metric-card .sub { font-size: 0.8rem; color: var(--text-secondary); margin-top: 4px; }
+    .controls {
+      display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 24px;
+      padding: 16px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; align-items: center;
+    }
+    button {
+      background: var(--bg-hover); color: var(--text-primary); border: 1px solid var(--border);
+      padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 500;
+      transition: all 0.2s;
+    }
+    button:hover { background: var(--accent); border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); }
+    button.primary:hover { background: var(--accent-hover); }
+    .links { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+    .link-card {
+      flex: 1; min-width: 200px; padding: 16px; border-radius: 12px;
+      background: var(--bg-card); border: 1px solid var(--border); text-align: center;
+      transition: all 0.2s;
+    }
+    .link-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .link-card .link-title { font-weight: 600; margin-bottom: 4px; }
+    .link-card .link-url { font-size: 0.8rem; color: var(--text-secondary); }
+    .theory-section {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-top: 24px;
+    }
+    .theory-section h2 { font-size: 1rem; margin-bottom: 16px; color: var(--accent); }
+    .theory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+    .theory-card { background: rgba(255,255,255,0.03); border-radius: 8px; padding: 14px; border-left: 3px solid var(--accent); }
+    .theory-card h4 { font-size: 0.85rem; margin-bottom: 6px; }
+    .theory-card p { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.5; }
+    .loading { text-align: center; color: var(--text-muted); padding: 40px; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>📊 <span class="accent">Monitoring</span> — Prometheus + Grafana</h1>
+      <span class="badge">Week 11</span>
+    </header>
+
+    <!-- Quick Metrics -->
+    <div class="metrics-grid" id="metrics">
+      <div class="metric-card">
+        <div class="label">Requests</div>
+        <div class="value" id="req-count">0</div>
+        <div class="sub">total</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Processed Orders</div>
+        <div class="value" id="proc-count">0</div>
+        <div class="sub">successful</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Failed Orders</div>
+        <div class="value" id="fail-count" style="color:var(--red);">0</div>
+        <div class="sub">5% failure rate</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Uptime</div>
+        <div class="value" id="uptime">0s</div>
+        <div class="sub">running</div>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="controls">
+      <button class="primary" onclick="createOrder()">⚡ Create Order</button>
+      <button onclick="batchOrders()">📦 Batch (20)</button>
+      <button onclick="autoFire()">🔁 Auto-Fire (5/s)</button>
+      <span style="margin-left:auto;font-size:0.8rem;color:var(--text-muted);">Metrics at /metrics</span>
+    </div>
+
+    <!-- Links -->
+    <div class="links">
+      <a href="http://localhost:9090" target="_blank" style="text-decoration:none;color:inherit;">
+        <div class="link-card">
+          <div class="link-title">📈 Prometheus</div>
+          <div class="link-url">http://localhost:9090</div>
+        </div>
+      </a>
+      <a href="http://localhost:3000" target="_blank" style="text-decoration:none;color:inherit;">
+        <div class="link-card">
+          <div class="link-title">📊 Grafana</div>
+          <div class="link-url">http://localhost:3000 (admin/admin)</div>
+        </div>
+      </a>
+      <a href="http://localhost:5000/metrics" target="_blank" style="text-decoration:none;color:inherit;">
+        <div class="link-card">
+          <div class="link-title">🔢 Raw Metrics</div>
+          <div class="link-url">http://localhost:5000/metrics</div>
+        </div>
+      </a>
+    </div>
+
+    <!-- Theory -->
+    <div class="theory-section">
+      <h2>📖 Production Monitoring with Prometheus & Grafana</h2>
+      <div class="theory-grid">
+        <div class="theory-card">
+          <h4>🔷 Prometheus</h4>
+          <p>Prometheus is a time-series database that scrapes metrics from targets over HTTP. It stores everything with timestamps and labels for flexible querying via PromQL.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 prom-client</h4>
+          <p>The prom-client library exposes Node.js metrics (CPU, memory, event loop) plus custom metrics. The /metrics endpoint is scraped by Prometheus every 5 seconds.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 Grafana</h4>
+          <p>Grafana queries Prometheus and visualizes metrics in dashboards. Pre-built panels show request rate, latency percentiles, error rates, and resource usage.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 The Four Golden Signals</h4>
+          <p>Latency (time to serve), Traffic (requests per second), Errors (failure rate), and Saturation (resource usage). These four signals tell you everything about system health.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 PromQL Queries</h4>
+          <p>rate(http_requests_total[1m]) → requests/sec. histogram_quantile(0.95, rate(http_request_duration_ms_bucket[1m])) → p95 latency. Simple but powerful query language.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 Alerting</h4>
+          <p>Prometheus Alertmanager can alert on any condition: error rate > 5%, latency > 500ms, disk > 80%. Alerts go to Slack, PagerDuty, email, or webhooks.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = "http://localhost:5000";
+    let autoTimer = null;
+
+    async function fetchJson(path) {
+      try { const r = await fetch(API + path); if (!r.ok) return null; return await r.json(); } catch { return null; }
+    }
+
+    async function refreshMetrics() {
+      const d = await fetchJson("/stats");
+      if (!d) {
+        document.querySelector("#metrics").innerHTML = '<div style="color:var(--text-muted);padding:20px;text-align:center;">App not running — start with docker compose up</div>';
+        return;
+      }
+      document.getElementById("req-count").textContent = (d.processed + d.failed);
+      document.getElementById("proc-count").textContent = d.processed;
+      document.getElementById("fail-count").textContent = d.failed;
+      document.getElementById("uptime").textContent = d.uptime + "s";
+    }
+
+    async function createOrder() {
+      await fetchJson("/orders");
+      await refreshMetrics();
+    }
+
+    async function batchOrders() {
+      for (let i = 0; i < 20; i++) await fetchJson("/orders");
+      await refreshMetrics();
+    }
+
+    function autoFire() {
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; return; }
+      autoTimer = setInterval(async () => {
+        for (let i = 0; i < 5; i++) await fetchJson("/orders");
+        await refreshMetrics();
+      }, 1000);
+    }
+
+    refreshMetrics();
+    setInterval(refreshMetrics, 3000);
+  </script>
+</body>
+</html>

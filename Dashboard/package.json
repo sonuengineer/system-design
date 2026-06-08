@@ -1,0 +1,13 @@
+{
+  "name": "system-design-dashboard",
+  "version": "1.0.0",
+  "description": "Live status server for the System Design Mastery Dashboard",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}

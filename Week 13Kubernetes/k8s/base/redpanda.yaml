@@ -1,0 +1,148 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: redpanda
+  namespace: mini-amazon
+  labels:
+    app: redpanda
+    component: messaging
+spec:
+  ports:
+    - name: kafka
+      port: 9092
+      targetPort: 9092
+    - name: kafka-internal
+      port: 29092
+      targetPort: 29092
+    - name: schema-registry
+      port: 8081
+      targetPort: 8081
+    - name: http-proxy
+      port: 8082
+      targetPort: 8082
+    - name: admin
+      port: 9644
+      targetPort: 9644
+  selector:
+    app: redpanda
+  clusterIP: None
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redpanda
+  namespace: mini-amazon
+  labels:
+    app: redpanda
+    component: messaging
+spec:
+  serviceName: redpanda
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redpanda
+  template:
+    metadata:
+      labels:
+        app: redpanda
+        component: messaging
+    spec:
+      containers:
+        - name: redpanda
+          image: docker.redpanda.com/redpandadata/redpanda:v23.2.17
+          args:
+            - redpanda
+            - start
+            - --smp=1
+            - --memory=512M
+            - --reserve-memory=0M
+            - --node-id=0
+            - --kafka-addr=PLAINTEXT://0.0.0.0:29092,OUTSIDE://0.0.0.0:9092
+            - --advertise-kafka-addr=PLAINTEXT://redpanda.mini-amazon.svc.cluster.local:29092,OUTSIDE://redpanda.mini-amazon.svc.cluster.local:9092
+            - --rpc-addr=0.0.0.0:33145
+            - --advertise-rpc-addr=redpanda.mini-amazon.svc.cluster.local:33145
+            - --pandaproxy-addr=0.0.0.0:8082
+            - --advertise-pandaproxy-addr=redpanda.mini-amazon.svc.cluster.local:8082
+            - --schema-registry-addr=0.0.0.0:8081
+            - --advertise-schema-registry-addr=redpanda.mini-amazon.svc.cluster.local:8081
+          ports:
+            - containerPort: 9092
+            - containerPort: 29092
+            - containerPort: 8081
+            - containerPort: 8082
+            - containerPort: 9644
+          readinessProbe:
+            exec:
+              command: ["rpk", "cluster", "info"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["rpk", "cluster", "info"]
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              memory: "512M"
+              cpu: "200m"
+            limits:
+              memory: "1G"
+              cpu: "500m"
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/redpanda/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redpanda-console
+  namespace: mini-amazon
+  labels:
+    app: redpanda-console
+spec:
+  ports:
+    - port: 8080
+      targetPort: 8080
+  selector:
+    app: redpanda-console
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redpanda-console
+  namespace: mini-amazon
+  labels:
+    app: redpanda-console
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redpanda-console
+  template:
+    metadata:
+      labels:
+        app: redpanda-console
+    spec:
+      containers:
+        - name: console
+          image: docker.redpanda.com/redpandadata/console:v2.3.4
+          env:
+            - name: KAFKA_BROKERS
+              value: "redpanda.mini-amazon.svc.cluster.local:29092"
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              memory: "128M"
+              cpu: "100m"
+            limits:
+              memory: "256M"
+              cpu: "200m"

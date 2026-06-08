@@ -1,0 +1,12 @@
+{
+  "name": "load-balancing-demo",
+  "version": "1.0.0",
+  "description": "Mini Amazon - Load Balancing Demo",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}

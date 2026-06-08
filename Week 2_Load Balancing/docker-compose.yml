@@ -1,0 +1,71 @@
+services:
+  # ── Load Balancer ──────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - node1
+      - node2
+      - node3
+      - node4
+      - node5
+    networks:
+      - lb-net
+
+  # ── 5 Node.js Backend Instances ─────────────────────────
+  node1: &node-base
+    build: ./app
+    environment:
+      - INSTANCE_ID=1
+    healthcheck:
+      # BusyBox wget in Alpine doesn't support --spider; use -qO- with /dev/null
+      test: ["CMD-SHELL", "wget -q http://localhost:3000/health -O /dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    networks:
+      - lb-net
+
+  node2:
+    <<: *node-base
+    environment:
+      - INSTANCE_ID=2
+
+  node3:
+    <<: *node-base
+    environment:
+      - INSTANCE_ID=3
+
+  node4:
+    <<: *node-base
+    environment:
+      - INSTANCE_ID=4
+
+  node5:
+    <<: *node-base
+    environment:
+      - INSTANCE_ID=5
+
+  # ── k6 Load Testing (Dockerized) ────────────────────────
+  k6:
+    image: grafana/k6:latest
+    volumes:
+      - ./test.js:/test.js:ro
+    environment:
+      - K6_BASE_URL=http://nginx
+    command: run --vus 1000 --duration 30s /test.js
+    depends_on:
+      nginx:
+        condition: service_started
+    networks:
+      - lb-net
+    profiles:
+      - load-test   # Only runs when explicitly enabled: docker compose --profile load-test up k6
+
+networks:
+  lb-net:
+    driver: bridge

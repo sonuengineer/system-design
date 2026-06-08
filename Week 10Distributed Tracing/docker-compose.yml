@@ -1,0 +1,101 @@
+version: "3.8"
+
+services:
+  # ── Jaeger (Distributed Tracing Backend) ──
+  jaeger:
+    image: jaegertracing/all-in-one:1.53
+    container_name: jaeger
+    ports:
+      - "16686:16686"  # UI
+      - "14268:14268"  # HTTP traces
+      - "14250:14250"  # gRPC traces
+      - "6831:6831/udp"  # UDP agent
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    networks:
+      - tracing-net
+
+  # ── Gateway (port 4000) ──
+  gateway:
+    build:
+      context: ./app/gateway
+    container_name: tracing-gateway
+    ports:
+      - "4000:4000"
+    environment:
+      PORT: 4000
+      OTEL_SERVICE_NAME: "gateway"
+      JAEGER_HOST: "jaeger"
+      ORDER_SERVICE_URL: "http://order-service:3001"
+      INSTANCE_ID: "gateway"
+    volumes:
+      - ./app/shared:/app/shared
+    depends_on:
+      - jaeger
+    networks:
+      - tracing-net
+
+  # ── Order Service (port 3001) ──
+  order-service:
+    build:
+      context: ./app/order-service
+    container_name: tracing-order
+    ports:
+      - "3001:3001"
+    environment:
+      PORT: 3001
+      OTEL_SERVICE_NAME: "order-service"
+      JAEGER_HOST: "jaeger"
+      PAYMENT_SERVICE_URL: "http://payment-service:3002"
+      INSTANCE_ID: "order-service"
+    volumes:
+      - ./app/shared:/app/shared
+    depends_on:
+      - jaeger
+    networks:
+      - tracing-net
+
+  # ── Payment Service (port 3002) ──
+  payment-service:
+    build:
+      context: ./app/payment-service
+    container_name: tracing-payment
+    ports:
+      - "3002:3002"
+    environment:
+      PORT: 3002
+      OTEL_SERVICE_NAME: "payment-service"
+      JAEGER_HOST: "jaeger"
+      INVENTORY_SERVICE_URL: "http://inventory-service:3003"
+      INSTANCE_ID: "payment-service"
+    volumes:
+      - ./app/shared:/app/shared
+    depends_on:
+      - jaeger
+    networks:
+      - tracing-net
+
+  # ── Inventory Service (port 3003) ──
+  inventory-service:
+    build:
+      context: ./app/inventory-service
+    container_name: tracing-inventory
+    ports:
+      - "3003:3003"
+    environment:
+      PORT: 3003
+      OTEL_SERVICE_NAME: "inventory-service"
+      JAEGER_HOST: "jaeger"
+      INSTANCE_ID: "inventory-service"
+    volumes:
+      - ./app/shared:/app/shared
+    depends_on:
+      - jaeger
+    networks:
+      - tracing-net
+
+networks:
+  tracing-net:
+    driver: bridge
+
+volumes: {}

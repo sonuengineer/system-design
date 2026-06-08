@@ -1,0 +1,74 @@
+services:
+  # ── Postgres (real) ────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: apppass
+      POSTGRES_DB: outbox_db
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d outbox_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [outbox-net]
+
+  # ── Fake Kafka (simulated broker) ─────────────────────────
+  fake-kafka:
+    build: ./broker
+    ports:
+      - "4080:4000"   # host 4080 -> container 4000 (4000 is used by another project)
+    healthcheck:
+      test: ["CMD", "node", "healthcheck.js"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks: [outbox-net]
+
+  # ── Order Service (HTTP API + outbox writes) ──────────────
+  order-service:
+    build: ./app
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://app:apppass@postgres:5432/outbox_db
+      BROKER_URL:   http://fake-kafka:4000
+      SERVICE_NAME: order-service
+      PORT: "3000"
+    networks: [outbox-net]
+
+  # ── Order Worker (outbox relay) ───────────────────────────
+  order-worker:
+    build: ./app
+    command: ["node", "order-worker.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      fake-kafka:
+        condition: service_healthy
+    environment:
+      DATABASE_URL:      postgresql://app:apppass@postgres:5432/outbox_db
+      BROKER_URL:        http://fake-kafka:4000
+      SERVICE_NAME:      order-worker
+      POLL_INTERVAL_MS:  "1000"
+      BATCH_SIZE:        "20"
+      MAX_ATTEMPTS:      "5"
+      PUBLISH_TIMEOUT_MS: "5000"
+      ADMIN_PORT:        "3001"
+    ports:
+      - "3071:3001"   # host 3071 -> container 3001 (3000-3003, 4000 are taken by other stacks)
+    networks: [outbox-net]
+
+networks:
+  outbox-net:
+    driver: bridge
+
+volumes:
+  pg-data:

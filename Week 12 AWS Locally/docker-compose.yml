@@ -1,0 +1,53 @@
+version: "3.8"
+
+services:
+  # ── LocalStack (AWS Local Emulator) ──
+  localstack:
+    image: localstack/localstack:3.0
+    container_name: localstack
+    ports:
+      - "4566:4566"       # Edge port (all services)
+      - "4510-4559:4510-4559"  # Service-specific ports
+    environment:
+      SERVICES: "s3,sqs,sns,lambda,dynamodb,iam"
+      AWS_DEFAULT_REGION: "us-east-1"
+      AWS_ACCESS_KEY_ID: "test"
+      AWS_SECRET_ACCESS_KEY: "test"
+      EDGE_PORT: 4566
+      LAMBDA_EXECUTOR: "local"
+      LAMBDA_REMOTE_DOCKER: "0"
+      LS_LOG: "warn"
+      PERSISTENCE: "1"
+    volumes:
+      - localstack_data:/var/lib/localstack
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - aws-net
+
+  # ── AWS Examples Runner ──
+  examples:
+    build: ./app
+    container_name: aws-examples
+    environment:
+      AWS_ENDPOINT: "http://localstack:4566"
+      AWS_REGION: "us-east-1"
+      AWS_ACCESS_KEY_ID: "test"
+      AWS_SECRET_ACCESS_KEY: "test"
+    depends_on:
+      localstack:
+        condition: service_healthy
+    networks:
+      - aws-net
+
+networks:
+  aws-net:
+    driver: bridge
+
+volumes:
+  localstack_data:

@@ -1,0 +1,17 @@
+{
+  "name": "mini-amazon-gateway",
+  "version": "1.0.0",
+  "description": "API Gateway for mini-amazon",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "http-proxy-middleware": "^3.0.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

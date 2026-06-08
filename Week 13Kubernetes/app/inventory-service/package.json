@@ -1,0 +1,9 @@
+{
+  "name": "mini-amazon-service",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "express": "^4.18.2",
+    "kafkajs": "^2.2.4"
+  }
+}

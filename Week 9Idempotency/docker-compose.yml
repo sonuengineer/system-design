@@ -1,0 +1,32 @@
+version: "3.8"
+
+services:
+  # ── Idempotent Payment Service ──
+  payment-service:
+    build:
+      context: ./app
+    container_name: idempotency-payment
+    ports:
+      - "4000:4000"
+    environment:
+      PORT: 4000
+      INSTANCE_ID: "idempotent-payment"
+
+  # ── k6 Load Test (optional) ──
+  k6:
+    image: grafana/k6:latest
+    container_name: idempotency-k6
+    profiles:
+      - load-test
+    volumes:
+      - ./test.js:/test.js:ro
+    environment:
+      PAYMENT_URL: "http://payment-service:4000"
+    command: run /test.js
+    depends_on:
+      payment-service:
+        condition: service_started
+
+networks:
+  default:
+    driver: bridge

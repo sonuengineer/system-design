@@ -1,0 +1,14 @@
+{
+  "name": "consistent-hashing",
+  "version": "1.0.0",
+  "description": "Week 5: Consistent Hashing -- Mini Amazon",
+  "main": "proxy.js",
+  "scripts": {
+    "start": "node proxy.js",
+    "redis": "node server.js",
+    "demo": "node demo.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}

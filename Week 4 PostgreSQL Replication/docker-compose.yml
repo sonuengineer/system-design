@@ -1,0 +1,56 @@
+services:
+  # ── PostgreSQL Primary ───────────────────────────────
+  primary:
+    build: ./db/primary
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - rep-net
+
+  # ── PostgreSQL Replica ───────────────────────────────
+  replica:
+    build: ./db/replica
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+      PGPASSWORD: replicator_pass
+    ports:
+      - "5433:5432"
+    depends_on:
+      primary:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+    networks:
+      - rep-net
+
+  # ── Node.js App ───────────────────────────────────────
+  app:
+    build: ./app
+    ports:
+      - "3000:3000"
+    depends_on:
+      primary:
+        condition: service_healthy
+      replica:
+        condition: service_healthy
+    networks:
+      - rep-net
+
+networks:
+  rep-net:
+    driver: bridge

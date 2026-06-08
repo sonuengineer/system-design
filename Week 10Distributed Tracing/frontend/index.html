@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Week 10: Distributed Tracing with OpenTelemetry + Jaeger</title>
+  <style>
+    :root {
+      --bg-primary: #0f172a; --bg-secondary: #1e293b; --bg-card: #1e293b;
+      --bg-hover: #334155; --border: #334155;
+      --text-primary: #f1f5f9; --text-secondary: #94a3b8; --text-muted: #64748b;
+      --accent: #06b6d4; --accent-hover: #0891b2;
+      --green: #22c55e; --yellow: #eab308; --red: #ef4444;
+      --purple: #8b5cf6; --pink: #ec4899; --orange: #f97316; --cyan: #06b6d4;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg-primary); color: var(--text-primary);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; min-height: 100vh;
+    }
+    .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 20px 0; border-bottom: 1px solid var(--border); margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+    }
+    header h1 { font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
+    header h1 .accent { color: var(--accent); }
+    .badge { background: var(--accent); color: #000; padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .architecture {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 20px; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; margin-bottom: 24px; flex-wrap: wrap;
+    }
+    .arch-node { padding: 8px 14px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; text-align: center; }
+    .arch-node.gateway { background: var(--accent); color: #000; }
+    .arch-node.order { background: var(--purple); color: white; }
+    .arch-node.payment { background: var(--green); color: #000; }
+    .arch-node.inventory { background: var(--orange); color: #000; }
+    .arch-node.jaeger { background: linear-gradient(135deg, var(--pink), var(--purple)); color: white; }
+    .arch-arrow { color: var(--text-secondary); font-size: 1rem; }
+    .arch-label { font-size: 0.65rem; color: var(--text-muted); margin-top: 4px; }
+    .metrics-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 24px;
+    }
+    .metric-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; transition: all 0.3s;
+    }
+    .metric-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .metric-card .label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .metric-card .value { font-size: 1.8rem; font-weight: 700; margin-top: 4px; }
+    .metric-card .sub { font-size: 0.8rem; color: var(--text-secondary); margin-top: 4px; }
+    .controls {
+      display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 24px;
+      padding: 16px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; align-items: center;
+    }
+    button {
+      background: var(--bg-hover); color: var(--text-primary); border: 1px solid var(--border);
+      padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; font-weight: 500;
+    }
+    button:hover { background: var(--accent); border-color: var(--accent); color: #000; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #000; }
+    button.primary:hover { background: var(--accent-hover); }
+    button.danger { background: var(--red); border-color: var(--red); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    }
+    .card h2 { font-size: 1rem; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+    .trace-chain {
+      padding: 12px; background: var(--bg-primary); border-radius: 8px; margin-bottom: 8px;
+    }
+    .trace-step {
+      display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin: 4px 0;
+      border-radius: 6px; font-size: 0.8rem; font-family: 'Cascadia Code', monospace;
+    }
+    .trace-step.gateway { background: rgba(6,182,212,0.15); border-left: 3px solid var(--accent); }
+    .trace-step.order { background: rgba(139,92,246,0.15); border-left: 3px solid var(--purple); }
+    .trace-step.payment { background: rgba(34,197,94,0.15); border-left: 3px solid var(--green); }
+    .trace-step.inventory { background: rgba(249,115,22,0.15); border-left: 3px solid var(--orange); }
+    .trace-step .step-service { font-weight: 600; min-width: 80px; }
+    .trace-step .step-span { color: var(--text-secondary); flex: 1; }
+    .trace-step .step-time { color: var(--text-muted); font-size: 0.7rem; }
+    .trace-bar {
+      height: 6px; border-radius: 3px; margin: 2px 0;
+      background: linear-gradient(90deg, var(--accent), var(--purple), var(--green), var(--orange));
+    }
+    .service-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 24px;
+    }
+    .service-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    }
+    .service-card .srv-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+    .service-card .srv-name { font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 6px; }
+    .service-card .srv-name .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .trace-event {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; max-height: 300px; overflow-y: auto; margin-bottom: 24px;
+    }
+    .trace-entry {
+      padding: 8px 16px; border-bottom: 1px solid rgba(255,255,255,0.05);
+      font-family: 'Cascadia Code', monospace; font-size: 0.75rem; display: flex; gap: 10px;
+    }
+    .trace-entry .evt-time { color: var(--text-muted); min-width: 80px; }
+    .trace-entry .evt-span { color: var(--accent); min-width: 100px; }
+    .trace-entry .evt-msg { color: var(--text-secondary); }
+    .theory-section {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+    }
+    .theory-section h2 { font-size: 1rem; margin-bottom: 16px; color: var(--accent); }
+    .theory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+    .theory-card { background: rgba(255,255,255,0.03); border-radius: 8px; padding: 14px; border-left: 3px solid var(--accent); }
+    .theory-card h4 { font-size: 0.85rem; margin-bottom: 6px; }
+    .theory-card p { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.5; }
+    .loading { text-align: center; color: var(--text-muted); padding: 40px; font-size: 0.9rem; }
+    @media (max-width: 768px) {
+      .architecture { flex-direction: column; }
+      .arch-arrow { transform: rotate(90deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🔍 <span class="accent">Distributed Tracing</span> — OpenTelemetry + Jaeger</h1>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="badge">Week 10</span>
+        <span id="connection-status" class="badge" style="background:var(--yellow);color:#000;">Checking...</span>
+      </div>
+    </header>
+
+    <!-- Architecture -->
+    <div class="architecture">
+      <div><div class="arch-node gateway">Gateway</div><div class="arch-label">Root Span</div></div>
+      <div class="arch-arrow">→</div>
+      <div><div class="arch-node order">Order</div><div class="arch-label">Child Span</div></div>
+      <div class="arch-arrow">→</div>
+      <div><div class="arch-node payment">Payment</div><div class="arch-label">Child Span</div></div>
+      <div class="arch-arrow">→</div>
+      <div><div class="arch-node inventory">Inventory</div><div class="arch-label">Child Span</div></div>
+      <div class="arch-arrow" style="font-size:1.5rem;">⟳</div>
+      <div><div class="arch-node jaeger">Jaeger UI</div><div class="arch-label">Traces</div></div>
+    </div>
+
+    <!-- Metrics -->
+    <div class="metrics-grid" id="global-metrics">
+      <div class="metric-card"><div class="label">Gateway</div><div class="value" id="gateway-req">0</div><div class="sub">requests</div></div>
+      <div class="metric-card"><div class="label">Order</div><div class="value" id="order-proc">0</div><div class="sub">processed</div></div>
+      <div class="metric-card"><div class="label">Payment</div><div class="value" id="pay-proc">0</div><div class="sub">processed</div></div>
+      <div class="metric-card"><div class="label">Inventory</div><div class="value" id="inv-proc">0</div><div class="sub">reserved</div></div>
+      <div class="metric-card"><div class="label">Trace Chain</div><div class="value" style="font-size:1rem;">4 Services</div><div class="sub">Gateway → → → Inventory</div></div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="primary" onclick="createOrder()">⚡ Create Order (Traced)</button>
+      <button onclick="batchOrders()">📦 Batch (10)</button>
+      <button onclick="window.open('http://localhost:16686','_blank')">🔍 Open Jaeger UI</button>
+      <button onclick="refreshAll()">🔄 Refresh</button>
+    </div>
+
+    <!-- Trace Visualization -->
+    <h2 style="font-size:1.1rem;margin-bottom:12px;">🔗 Trace Chain</h2>
+    <div class="card" style="margin-bottom:24px;" id="trace-vis">
+      <div class="loading">Create an order to see the trace chain</div>
+    </div>
+
+    <!-- Service Cards -->
+    <div class="service-grid" id="service-grid"></div>
+
+    <!-- Theory -->
+    <div class="theory-section">
+      <h2>📖 Distributed Tracing — Find Bottlenecks Visually</h2>
+      <div class="theory-grid">
+        <div class="theory-card">
+          <h4>🔷 What is Distributed Tracing?</h4>
+          <p>Distributed tracing tracks a request as it flows through multiple microservices. Each service creates spans that form a trace tree. Jaeger visualizes the entire request path with timing details.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 OpenTelemetry</h4>
+          <p>OpenTelemetry is the industry standard for observability. It provides APIs and SDKs for generating, collecting, and exporting telemetry data (traces, metrics, logs).</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 Trace Context Propagation</h4>
+          <p>When Service A calls Service B, the trace context (trace ID, span ID) is propagated via HTTP headers (traceparent). This connects spans across service boundaries into a single trace.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 Finding Bottlenecks</h4>
+          <p>In Jaeger, you can see exactly how long each service takes. If Payment takes 200ms but Inventory takes 50ms, you know where to optimize. Gantt-style waterfall views make bottlenecks obvious.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 Spans & Events</h4>
+          <p>A span represents a unit of work. Spans have names, timing, attributes, status, and events. Events are timestamped log messages within a span (e.g., "payment.authorization.complete").</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 Real-World: Uber & Jaeger</h4>
+          <p>Jaeger was originally built by Uber to debug latency issues in their microservice architecture. It's now a CNCF graduated project and the de-facto standard for distributed tracing.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SERVICES = [
+      { name: "Gateway", port: 4000, color: "#06b6d4", endpoint: "stats" },
+      { name: "Order Service", port: 3001, color: "#8b5cf6", endpoint: "stats" },
+      { name: "Payment Service", port: 3002, color: "#22c55e", endpoint: "stats" },
+      { name: "Inventory Service", port: 3003, color: "#f97316", endpoint: "stats" },
+    ];
+    let statsCache = {};
+
+    async function fetchJson(port, path) {
+      try { const r = await fetch(`http://localhost:${port}${path}`); if (!r.ok) return null; return await r.json(); } catch { return null; }
+    }
+
+    function updateMetrics() {
+      const g = statsCache["4000"]; const o = statsCache["3001"];
+      const p = statsCache["3002"]; const i = statsCache["3003"];
+      document.getElementById("gateway-req").textContent = g?.requests || 0;
+      document.getElementById("order-proc").textContent = o?.processed || 0;
+      document.getElementById("pay-proc").textContent = p?.processed || 0;
+      document.getElementById("inv-proc").textContent = i?.processed || 0;
+    }
+
+    function updateServices() {
+      const grid = document.getElementById("service-grid");
+      grid.innerHTML = SERVICES.map(s => {
+        const d = statsCache[String(s.port)];
+        if (!d) return `<div class="service-card" style="opacity:0.5;"><div class="srv-header"><div class="srv-name"><span class="dot" style="background:${s.color}"></span>${s.name}</div></div><div style="color:var(--text-muted);padding:8px;text-align:center;">Waiting...</div></div>`;
+        let rows = "";
+        for (const [k, v] of Object.entries(d)) {
+          if (typeof v === "number" && !k.includes("time") && k !== "service" && k !== "startTime") {
+            rows += `<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:0.8rem;border-bottom:1px solid rgba(255,255,255,0.05);"><span style="color:var(--text-secondary)">${k.replace(/([A-Z])/g," $1").replace(/^./,s=>s.toUpperCase())}</span><span style="font-weight:600">${v.toLocaleString()}</span></div>`;
+          }
+        }
+        return `<div class="service-card"><div class="srv-header"><div class="srv-name"><span class="dot" style="background:${s.color}"></span>${s.name}</div></div>${rows}</div>`;
+      }).join("");
+    }
+
+    function updateTraceChain(traceId) {
+      const vis = document.getElementById("trace-vis");
+      vis.innerHTML = `<div class="trace-chain">
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px;">Trace: <span style="color:var(--accent);font-family:monospace;">${traceId || 'N/A'}</span></div>
+        <div class="trace-bar" style="width:100%;"></div>
+        <div class="trace-step gateway"><span class="step-service">Gateway</span><span class="step-span">Root Span</span><span class="step-time">~5-25ms</span></div>
+        <div class="trace-bar" style="width:75%;margin-left:25%;"></div>
+        <div class="trace-step order"><span class="step-service">Order</span><span class="step-span">process-order</span><span class="step-time">~10-40ms</span></div>
+        <div class="trace-bar" style="width:50%;margin-left:50%;"></div>
+        <div class="trace-step payment"><span class="step-service">Payment</span><span class="step-span">process-payment</span><span class="step-time">~20-70ms</span></div>
+        <div class="trace-bar" style="width:25%;margin-left:75%;"></div>
+        <div class="trace-step inventory"><span class="step-service">Inventory</span><span class="step-span">reserve-item</span><span class="step-time">~15-55ms</span></div>
+        <div style="margin-top:12px;padding-top:8px;border-top:1px solid var(--border);font-size:0.75rem;color:var(--text-secondary);">
+          Total: ~50-190ms &nbsp;|&nbsp; <button onclick="window.open('http://localhost:16686','_blank')" style="font-size:0.7rem;padding:4px 10px;">View in Jaeger →</button>
+        </div>
+      </div>`;
+    }
+
+    async function refreshAll() {
+      for (const s of SERVICES) {
+        const d = await fetchJson(s.port, "/" + s.endpoint);
+        if (d) statsCache[String(s.port)] = d;
+      }
+      updateMetrics();
+      updateServices();
+    }
+
+    async function createOrder() {
+      const gatewayStats = statsCache["4000"];
+      const before = gatewayStats?.requests || 0;
+      const res = await fetchJson(4000, "/orders");
+      if (res) {
+        const traceId = res.traceId;
+        updateTraceChain(traceId);
+      }
+      await refreshAll();
+    }
+
+    async function batchOrders() {
+      for (let i = 0; i < 10; i++) {
+        await fetchJson(4000, "/orders");
+      }
+      await refreshAll();
+    }
+
+    async function checkConnection() {
+      const s = document.getElementById("connection-status");
+      const h = await fetchJson(4000, "/health");
+      s.textContent = h ? "● Connected" : "● Disconnected";
+      s.style.background = h ? "#22c55e" : "#ef4444";
+    }
+
+    checkConnection(); refreshAll();
+    setInterval(refreshAll, 3000); setInterval(checkConnection, 10000);
+  </script>
+</body>
+</html>

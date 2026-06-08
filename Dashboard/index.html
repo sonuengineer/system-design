@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System Design Mastery Roadmap — Dashboard</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b1120;
+    --surface: #131b2e;
+    --surface-2: #1a2640;
+    --border: #1e3555;
+    --border-light: #2a4a6e;
+    --text: #e8edf5;
+    --text-dim: #8899b4;
+    --text-muted: #5a6d8a;
+    --accent: #38bdf8;
+    --accent-glow: rgba(56,189,248,0.12);
+    --green: #34d399;
+    --green-dim: rgba(52,211,153,0.12);
+    --red: #f87171;
+    --red-dim: rgba(248,113,113,0.12);
+    --yellow: #fbbf24;
+    --orange: #fb923c;
+    --purple: #a78bfa;
+    --pink: #f472b6;
+    --radius: 12px;
+    --shadow: 0 8px 32px rgba(0,0,0,0.5);
+    --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono: 'Cascadia Code', 'Fira Code', 'SF Mono', monospace;
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ─── Header ──────────────────────────────────────────────────── */
+  .app-bar {
+    background: linear-gradient(135deg, #0f1a30 0%, #0b1120 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  .app-bar-inner {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+  }
+  .app-bar h1 {
+    font-size: 20px;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .app-bar h1 span { font-size: 16px; -webkit-text-fill-color: initial; color: var(--text-dim); }
+  .app-bar .nav-links { display: flex; gap: 4px; flex-wrap: wrap; }
+  .app-bar .nav-links a {
+    color: var(--text-dim);
+    text-decoration: none;
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    transition: all 0.2s;
+  }
+  .app-bar .nav-links a:hover {
+    color: var(--accent);
+    border-color: var(--border);
+    background: var(--surface);
+  }
+
+  .container { max-width: 1440px; margin: 0 auto; padding: 28px 24px 80px; }
+
+  /* ─── Hero Section ────────────────────────────────────────────── */
+  .hero {
+    text-align: center;
+    padding: 40px 20px 48px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 40px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, var(--accent-glow) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero .icon { font-size: 48px; margin-bottom: 12px; }
+  .hero h2 { font-size: 28px; font-weight: 700; margin-bottom: 8px; position: relative; }
+  .hero p { color: var(--text-dim); font-size: 15px; max-width: 700px; margin: 0 auto 20px; position: relative; }
+  .hero .badge-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; position: relative; }
+  .hero .badge {
+    padding: 4px 14px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-dim);
+  }
+  .hero .badge.accent { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+
+  /* ─── Architecture SVG ────────────────────────────────────────── */
+  .arch-overview {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 30px;
+    margin-bottom: 40px;
+    overflow-x: auto;
+  }
+  .arch-overview h3 {
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 20px;
+  }
+  .arch-flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-width: 900px;
+  }
+  .arch-box {
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    min-width: 70px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+  .arch-box .sub { font-size: 9px; font-weight: 400; color: var(--text-muted); margin-top: 2px; }
+  .arch-box.lb { border-color: var(--accent); background: rgba(56,189,248,0.1); }
+  .arch-box.cache { border-color: var(--green); background: rgba(52,211,153,0.1); }
+  .arch-box.db { border-color: var(--orange); background: rgba(251,146,60,0.1); }
+  .arch-box.queue { border-color: var(--purple); background: rgba(167,139,250,0.1); }
+  .arch-box.aws { border-color: var(--yellow); background: rgba(251,191,36,0.1); }
+  .arch-box.k8s { border-color: var(--pink); background: rgba(244,114,182,0.1); }
+  .arch-box.obs { border-color: var(--red); background: rgba(248,113,113,0.1); }
+  .arch-arrow { color: var(--text-muted); font-size: 14px; }
+  .arch-label { font-size: 10px; color: var(--text-muted); text-align: center; margin-top: 2px; }
+
+  /* ─── Filter Bar ──────────────────────────────────────────────── */
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+    align-items: center;
+  }
+  .filter-btn {
+    padding: 6px 16px;
+    border-radius: 99px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: var(--font);
+  }
+  .filter-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .filter-btn.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+  .filter-label { font-size: 12px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* ─── Week Cards Grid ──────────────────────────────────────────── */
+  .weeks-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    gap: 20px;
+    margin-bottom: 40px;
+  }
+
+  .week-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+  }
+  .week-card:hover {
+    border-color: var(--border-light);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+  }
+  .week-card.expanded {
+    border-color: var(--accent);
+  }
+
+  /* Card Header */
+  .card-header {
+    padding: 18px 20px 14px;
+    cursor: pointer;
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    user-select: none;
+    position: relative;
+  }
+  .card-header .week-num {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .card-header .week-num.c1 { background: rgba(56,189,248,0.15); color: var(--accent); }
+  .card-header .week-num.c2 { background: rgba(52,211,153,0.15); color: var(--green); }
+  .card-header .week-num.c3 { background: rgba(251,146,60,0.15); color: var(--orange); }
+  .card-header .week-num.c4 { background: rgba(167,139,250,0.15); color: var(--purple); }
+  .card-header .week-num.c5 { background: rgba(248,113,113,0.15); color: var(--red); }
+  .card-header .week-num.c6 { background: rgba(244,114,182,0.15); color: var(--pink); }
+  .card-header .week-num.c7 { background: rgba(251,191,36,0.15); color: var(--yellow); }
+  .card-header .week-num.c8 { background: rgba(185,160,255,0.15); color: #b9a0ff; }
+  .card-header .week-num.c9 { background: rgba(148,220,255,0.15); color: #94dcff; }
+  .card-header .week-num.c10 { background: rgba(255,160,160,0.15); color: #ffa0a0; }
+  .card-header .week-num.c11 { background: rgba(160,255,200,0.15); color: #a0ffc8; }
+  .card-header .week-num.c12 { background: rgba(255,220,100,0.15); color: #ffdc64; }
+  .card-header .week-num.c13 { background: rgba(200,160,255,0.15); color: #c8a0ff; }
+
+  .card-header .card-info { flex: 1; min-width: 0; }
+  .card-header .card-info .title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 2px;
+    line-height: 1.3;
+  }
+  .card-header .card-info .subtitle {
+    font-size: 12px;
+    color: var(--text-dim);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .card-header .expand-icon {
+    color: var(--text-muted);
+    font-size: 18px;
+    transition: transform 0.3s;
+    margin-top: 4px;
+  }
+  .week-card.expanded .expand-icon { transform: rotate(180deg); }
+
+  /* Card Tags */
+  .card-tags {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    padding: 0 20px 14px;
+  }
+  .card-tags .tag {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-dim);
+  }
+  .card-tags .tag.t-accent { border-color: var(--accent); color: var(--accent); }
+  .card-tags .tag.t-green { border-color: var(--green); color: var(--green); }
+  .card-tags .tag.t-orange { border-color: var(--orange); color: var(--orange); }
+  .card-tags .tag.t-purple { border-color: var(--purple); color: var(--purple); }
+  .card-tags .tag.t-red { border-color: var(--red); color: var(--red); }
+  .card-tags .tag.t-yellow { border-color: var(--yellow); color: var(--yellow); }
+
+  /* Card Body (expandable) */
+  .card-body {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    border-top: 1px solid transparent;
+  }
+  .week-card.expanded .card-body {
+    max-height: 5000px;
+    border-top-color: var(--border);
+  }
+  .card-body-inner { padding: 0 20px 20px; }
+
+  /* Theory Content */
+  .theory-section {
+    margin-bottom: 16px;
+  }
+  .theory-section h4 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .theory-content {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.7;
+    max-height: 200px;
+    overflow-y: auto;
+    padding: 12px;
+    background: var(--bg);
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.03);
+  }
+  .theory-content p { margin-bottom: 6px; }
+  .theory-content code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    background: var(--surface-2);
+    padding: 1px 6px;
+    border-radius: 3px;
+    color: var(--accent);
+  }
+  .theory-content ul { padding-left: 16px; margin-bottom: 6px; }
+  .theory-content li { margin-bottom: 3px; }
+
+  /* Action Buttons */
+  .action-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 16px 0;
+  }
+  .action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--surface-2);
+    color: var(--text);
+    text-decoration: none;
+    transition: all 0.2s;
+    font-family: var(--font);
+  }
+  .action-btn:hover {
+    border-color: var(--accent);
+    background: var(--accent-glow);
+    color: var(--accent);
+  }
+  .action-btn.primary {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+  }
+  .action-btn.primary:hover { filter: brightness(1.15); }
+  .action-btn.green {
+    background: var(--green);
+    color: #000;
+    border-color: var(--green);
+  }
+  .action-btn.green:hover { filter: brightness(1.15); }
+  .action-btn.purple {
+    background: var(--purple);
+    color: #000;
+    border-color: var(--purple);
+  }
+  .action-btn.purple:hover { filter: brightness(1.15); }
+  .action-btn.orange {
+    background: var(--orange);
+    color: #000;
+    border-color: var(--orange);
+  }
+  .action-btn.orange:hover { filter: brightness(1.15); }
+  .action-btn.yellow {
+    background: transparent;
+    color: var(--yellow);
+    border-color: var(--yellow);
+  }
+  .action-btn.yellow:hover {
+    background: rgba(251,191,36,0.1);
+  }
+
+  /* Docker Commands */
+  .cmd-block {
+    background: #060a14;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 8px 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    overflow-x: auto;
+    white-space: pre-wrap;
+    position: relative;
+  }
+  .cmd-block .cmd-prompt { color: var(--green); }
+  .cmd-block .cmd-copy {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .cmd-block .cmd-copy:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Port Mapping */
+  .port-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin: 8px 0;
+  }
+  .port-table th {
+    text-align: left;
+    padding: 6px 10px;
+    color: var(--text-muted);
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+  }
+  .port-table td {
+    padding: 5px 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+  .port-table td:first-child { color: var(--text); font-weight: 500; font-family: var(--font); }
+
+  /* Frontend Preview */
+  .frontend-preview {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--bg);
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.03);
+    margin: 8px 0;
+    font-size: 13px;
+  }
+  .frontend-preview .preview-icon { font-size: 24px; }
+
+  /* ─── Footer ──────────────────────────────────────────────────── */
+  .footer {
+    text-align: center;
+    padding: 32px 0;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+  .footer a { color: var(--accent); text-decoration: none; }
+
+  /* ─── Tooltip / Toast ─────────────────────────────────────────── */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--surface);
+    border: 1px solid var(--green);
+    color: var(--green);
+    z-index: 1000;
+    animation: toastIn 0.3s ease, toastOut 0.3s ease 2.5s forwards;
+    box-shadow: var(--shadow);
+  }
+  @keyframes toastIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  @keyframes toastOut { from { opacity: 1; } to { opacity: 0; transform: translateY(-10px); } }
+
+  /* ─── Responsive ──────────────────────────────────────────────── */
+  @media (max-width: 900px) {
+    .app-bar-inner { flex-direction: column; height: auto; padding: 12px 0; gap: 8px; }
+    .container { padding: 16px 12px 60px; }
+    .weeks-grid { grid-template-columns: 1fr; }
+    .hero h2 { font-size: 22px; }
+    .arch-flow { min-width: 100%; }
+  }
+  @media (max-width: 600px) {
+    .card-header { flex-direction: column; gap: 8px; }
+    .action-btn { width: 100%; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════ APP BAR ═══════════════════════ -->
+<div class="app-bar">
+  <div class="app-bar-inner">
+    <h1>⚡ System Design <span>Mastery Roadmap</span></h1>
+    <div class="nav-links" id="navLinks"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ MAIN ═══════════════════════ -->
+<div class="container">
+
+  <!-- ── Hero ──────────────────────────────────────────────── -->
+  <section class="hero">
+    <div class="icon">🏗️</div>
+    <h2>13 Weeks to Production-Grade Systems</h2>
+    <p>
+      Build a Mini Amazon locally, one layer at a time. Each week adds a new
+      production infrastructure component — from Docker foundations through
+      Kubernetes orchestration.
+    </p>
+    <div class="badge-row">
+      <span class="badge accent">🐳 Docker</span>
+      <span class="badge">⚖️ Load Balancing</span>
+      <span class="badge">⚡ Redis</span>
+      <span class="badge">🗄️ PostgreSQL</span>
+      <span class="badge">🌀 Kafka</span>
+      <span class="badge">📊 Prometheus + Grafana</span>
+      <span class="badge">☸️ Kubernetes</span>
+    </div>
+  </section>
+
+  <!-- ── Live Status Bar ──────────────────────────────────────── -->
+  <div class="status-bar" id="statusBar">
+    <div class="status-card">
+      <div class="stat-label">Weeks Running</div>
+      <div class="stat-value muted" id="statRunning">—</div>
+      <div class="stat-sub">out of 12 docker-compose weeks</div>
+    </div>
+    <div class="status-card">
+      <div class="stat-label">Containers</div>
+      <div class="stat-value muted" id="statContainers">—</div>
+      <div class="stat-sub" id="statPollTime">waiting for status server...</div>
+    </div>
+    <div class="status-card">
+      <div class="stat-label">Partial</div>
+      <div class="stat-value muted" id="statPartial">—</div>
+      <div class="stat-sub">weeks with some containers</div>
+    </div>
+    <div class="status-card">
+      <div class="stat-label">Kubernetes</div>
+      <div class="stat-value muted" id="statK8s">—</div>
+      <div class="stat-sub">kind cluster</div>
+    </div>
+  </div>
+
+  <!-- ── Architecture Overview ──────────────────────────────── -->
+  <section class="arch-overview">
+    <h3>📐 Complete Architecture Pipeline</h3>
+    <div class="arch-flow">
+      <div><div class="arch-box lb">DNS / LB</div><div class="arch-label">Week 2</div></div>
+      <span class="arch-arrow">→</span>
+      <div><div class="arch-box cache">Redis Cache</div><div class="arch-label">Week 3</div></div>
+      <span class="arch-arrow">→</span>
+      <div><div class="arch-box db">PostgreSQL</div><div class="arch-label">Week 4</div></div>
+      <span class="arch-arrow">→</span>
+      <div><div class="arch-box cache">Consistent Hash</div><div class="arch-label">Week 5</div></div>
+      <span class="arch-arrow">→</span>
+      <div><div class="arch-box queue">Kafka</div><div class="arch-label">Week 6</div></div>
+      <span class="arch-arrow">→</span>
+      <div><div class="arch-box queue">Outbox</div><div class="arch-label">Week 7</div></div>
+      <span class="arch-arrow">→</span>
+      <div><div class="arch-box queue">Saga</div><div class="arch-label">Week 8</div></div>
+      <span class="arch-arrow">→</span>
+      <div><div class="arch-box cache">Idempotency</div><div class="arch-label">Week 9</div></div>
+      <span class="arch-arrow">→</span>
+      <div><div class="arch-box obs">Tracing</div><div class="arch-label">Week 10</div></div>
+      <span class="arch-arrow">→</span>
+      <div><div class="arch-box obs">Monitoring</div><div class="arch-label">Week 11</div></div>
+      <span class="arch-arrow">→</span>
+      <div><div class="arch-box aws">AWS Local</div><div class="arch-label">Week 12</div></div>
+      <span class="arch-arrow">→</span>
+      <div><div class="arch-box k8s">Kubernetes</div><div class="arch-label">Week 13</div></div>
+    </div>
+  </section>
+
+  <!-- ── Filter Bar ──────────────────────────────────────────── -->
+  <div class="filter-bar">
+    <span class="filter-label">📌 Filter:</span>
+    <button class="filter-btn active" data-filter="all" onclick="filterWeeks('all')">All 13 Weeks</button>
+    <button class="filter-btn" data-filter="foundation" onclick="filterWeeks('foundation')">🏗️ Foundation</button>
+    <button class="filter-btn" data-filter="data" onclick="filterWeeks('data')">🗄️ Data</button>
+    <button class="filter-btn" data-filter="messaging" onclick="filterWeeks('messaging')">📬 Messaging</button>
+    <button class="filter-btn" data-filter="observability" onclick="filterWeeks('observability')">🔍 Observability</button>
+    <button class="filter-btn" data-filter="cloud" onclick="filterWeeks('cloud')">☁️ Cloud</button>
+    <span style="flex:1;min-width:10px;"></span>
+    <button class="filter-btn" onclick="expandAll(true)" style="border-color:var(--accent);color:var(--accent);">📖 Expand All</button>
+    <button class="filter-btn" onclick="expandAll(false)">📕 Collapse All</button>
+  </div>
+
+  <!-- ── Weeks Grid ──────────────────────────────────────────── -->
+  <div class="weeks-grid" id="weeksGrid"></div>
+
+  <!-- ── Footer ──────────────────────────────────────────────── -->
+  <div class="footer">
+    Built with the <strong>Build → Load Test → Break → Observe → Fix → Repeat</strong> methodology.
+    <br>Open <code style="color:var(--accent);background:var(--surface);padding:1px 6px;border-radius:3px;">frontend/index.html</code> in each week's folder for interactive dashboards.
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  WEEK DATA
+// ═══════════════════════════════════════════════════════════════
+
+const WEEKS = [
+  {
+    num: 1,
+    title: "Docker & Node.js Foundation",
+    subtitle: "Microservices architecture with Docker Compose. Build Gateway, User, Product, and Order services.",
+    category: "foundation",
+    color: "c1",
+    tags: ["Docker", "Node.js", "Express", "Microservices", "Docker Compose"],
+    prompt: "Create a Node.js microservice architecture using Docker Compose: API Gateway, User Service, Product Service, Order Service. Learn container networking and service orchestration.",
+    readme: "mini-amazon/README.md",
+    docker: {
+      dir: "Week 1_Docker_Node.js_Foundation/mini-amazon",
+      compose: true,
+      ports: [
+        { name: "API Gateway", port: "8080", desc: "Main entry point" },
+        { name: "User Service", port: "3001", desc: "Internal" },
+        { name: "Product Service", port: "3002", desc: "Internal" },
+        { name: "Order Service", port: "3003", desc: "Internal" },
+        { name: "PostgreSQL", port: "5432", desc: "Database" },
+        { name: "Redis", port: "6379", desc: "Cache" },
+      ],
+      env: "Week 1_Docker_Node.js_Foundation/mini-amazon/.env.example",
+    },
+    cmds: [
+      { label: "🐳 Start All", cmd: 'docker compose up -d --build', dir: 'Week 1_Docker_Node.js_Foundation/mini-amazon' },
+      { label: "⏹ Stop", cmd: 'docker compose down', dir: 'Week 1_Docker_Node.js_Foundation/mini-amazon' },
+      { label: "📊 Logs", cmd: 'docker compose logs -f gateway', dir: 'Week 1_Docker_Node.js_Foundation/mini-amazon' },
+      { label: "🧪 Test", cmd: 'curl http://localhost:8080/health', dir: '' },
+    ],
+    frontend: null,
+    hasTests: false,
+  },
+  {
+    num: 2,
+    title: "Load Balancing",
+    subtitle: "Nginx Round Robin load balancer with 5 Node.js instances. Passive health checks and failover testing.",
+    category: "foundation",
+    color: "c2",
+    tags: ["Nginx", "Load Balancer", "Round Robin", "k6", "Failover"],
+    prompt: "Create Nginx load balancer with 5 Node.js instances. Configure Round Robin, passive health checks (max_fails=3, fail_timeout=10s), slow_start. Test with k6 at 1000 VUs. Kill Node2 and observe failover.",
+    readme: "Week 2_Load Balancing/README.md",
+    docker: {
+      dir: "Week 2_Load Balancing",
+      compose: true,
+      ports: [
+        { name: "Nginx LB", port: "80", desc: "Load Balancer" },
+        { name: "Node 1-5", port: "3000", desc: "Internal (5 instances)" },
+        { name: "k6 (opt)", port: "-", desc: "Load test profile" },
+      ],
+    },
+    cmds: [
+      { label: "🐳 Start", cmd: 'docker compose up -d --build', dir: 'Week 2_Load Balancing' },
+      { label: "⏹ Stop", cmd: 'docker compose down', dir: 'Week 2_Load Balancing' },
+      { label: "🧪 Load Test", cmd: 'docker compose --profile load-test run k6', dir: 'Week 2_Load Balancing' },
+      { label: "🔁 Kill Node3", cmd: 'docker compose stop node3', dir: 'Week 2_Load Balancing' },
+      { label: "🔄 Restart Node3", cmd: 'docker compose start node3', dir: 'Week 2_Load Balancing' },
+    ],
+    frontend: { name: "📊 Load Balancer Dashboard", path: "frontend/index.html", dir: "Week 2_Load Balancing" },
+    hasTests: true,
+    testPath: "Week 2_Load Balancing/test.js",
+  },
+  {
+    num: 3,
+    title: "Redis Caching",
+    subtitle: "Cache-Aside pattern with Redis. Hot product reads from cache instead of PostgreSQL.",
+    category: "data",
+    color: "c3",
+    tags: ["Redis", "Caching", "Cache-Aside", "PostgreSQL", "Latency"],
+    prompt: "Implement Cache-Aside pattern. GET /products/:id checks Redis first. On miss, read from Postgres, SETEX with TTL. Compare latency with/without Redis using k6 load test. Measure hit ratio.",
+    readme: "Week 3Redis Cache/README.md",
+    docker: {
+      dir: "Week 1_Docker_Node.js_Foundation/mini-amazon",
+      compose: true,
+      ports: [
+        { name: "Product Service", port: "3002", desc: "With cache" },
+        { name: "PostgreSQL", port: "5432", desc: "Database" },
+        { name: "Redis", port: "6379", desc: "Cache store" },
+        { name: "API Gateway", port: "8080", desc: "Entry point" },
+      ],
+      note: "Uses the same docker-compose.yml as Week 1, but with Postgres + Redis enabled",
+    },
+    cmds: [
+      { label: "🐳 Start", cmd: 'docker compose up -d --build', dir: 'Week 1_Docker_Node.js_Foundation/mini-amazon' },
+      { label: "⏹ Stop", cmd: 'docker compose down', dir: 'Week 1_Docker_Node.js_Foundation/mini-amazon' },
+      { label: "🧪 Test", cmd: 'curl http://localhost:8080/api/products', dir: '' },
+      { label: "📊 Cache Stats", cmd: 'curl http://localhost:3002/health | jq .cacheStats', dir: '' },
+    ],
+    frontend: null,
+    hasTests: false,
+  },
+  {
+    num: 4,
+    title: "PostgreSQL Replication",
+    subtitle: "Primary-Replica setup. Writes go to primary, reads from replica. Observe replication lag.",
+    category: "data",
+    color: "c4",
+    tags: ["PostgreSQL", "Replication", "Primary-Replica", "Read/Write Split"],
+    prompt: "Create PostgreSQL primary-replica setup using Docker. Configure replication, set up Docker Compose with two DB nodes, implement read/write split in Node.js. Create an order, immediately read it, observe replication lag.",
+    readme: null,
+    docker: {
+      dir: "Week 4 PostgreSQL Replication",
+      compose: true,
+      ports: [
+        { name: "Primary DB", port: "5432", desc: "Writes" },
+        { name: "Replica DB", port: "5433", desc: "Reads" },
+        { name: "Node.js App", port: "3000", desc: "API" },
+      ],
+    },
+    cmds: [
+      { label: "🐳 Start", cmd: 'docker compose up -d --build', dir: 'Week 4 PostgreSQL Replication' },
+      { label: "⏹ Stop", cmd: 'docker compose down', dir: 'Week 4 PostgreSQL Replication' },
+      { label: "🔄 Check Replication", cmd: 'docker compose logs app | grep replica', dir: 'Week 4 PostgreSQL Replication' },
+      { label: "🧪 Test", cmd: 'curl http://localhost:3000/health', dir: '' },
+    ],
+    frontend: null,
+    hasTests: true,
+    testPath: "Week 4 PostgreSQL Replication/test.js",
+  },
+  {
+    num: 5,
+    title: "Consistent Hashing",
+    subtitle: "Hash ring with virtual nodes. Map users to Redis nodes. Remove a node — minimal key movement.",
+    category: "data",
+    color: "c5",
+    tags: ["Consistent Hashing", "Hash Ring", "Virtual Nodes", "Sharding"],
+    prompt: "Implement Consistent Hashing in Node.js using crypto hashing. Map users to Redis nodes with virtual nodes (10 per node). Show User1→Redis1 mapping, remove one node, demonstrate minimal key movement (~25% vs 67% with hash % N).",
+    readme: "Week 5 Consistent Hashing/README.md",
+    docker: {
+      dir: "Week 5 Consistent Hashing",
+      compose: true,
+      ports: [
+        { name: "Proxy", port: "4000", desc: "Consistent hashing router" },
+        { name: "redis1", port: "3001", desc: "Node 1" },
+        { name: "redis2", port: "3002", desc: "Node 2" },
+        { name: "redis3", port: "3003", desc: "Node 3" },
+      ],
+    },
+    cmds: [
+      { label: "🐳 Start", cmd: 'docker compose up -d --build', dir: 'Week 5 Consistent Hashing' },
+      { label: "⏹ Stop", cmd: 'docker compose down', dir: 'Week 5 Consistent Hashing' },
+      { label: "🧪 Demo", cmd: 'curl http://localhost:4000/ring', dir: '' },
+      { label: "📊 Map Keys", cmd: 'curl -X POST http://localhost:4000/map-keys -H "Content-Type: application/json" -d \'{"keys":["User1","User2","User3","User4","User5","User6","User7","User8"]}\'', dir: '' },
+      { label: "⚠️ Remove Node", cmd: 'curl -X POST http://localhost:4000/remove-node/redis2', dir: '' },
+    ],
+    frontend: { name: "🌀 Consistent Hashing Dashboard", path: "frontend/index.html", dir: "Week 5 Consistent Hashing" },
+    hasTests: true,
+    testPath: "Week 5 Consistent Hashing/test.js",
+  },
+  {
+    num: 6,
+    title: "Kafka — Event-Driven Architecture",
+    subtitle: "Order Service produces events. Email, Inventory, Analytics consume independently. 100K event load test.",
+    category: "messaging",
+    color: "c6",
+    tags: ["Kafka", "Redpanda", "Event-Driven", "Pub/Sub", "Consumer Groups"],
+    prompt: "Create event-driven architecture with Kafka. Order Service publishes order-created events. Email, Inventory, Analytics services consume independently. Use KafkaJS. Generate 100K events, observe throughput, consumer lag, partition distribution.",
+    readme: "Week 6Kafka/README.md",
+    docker: {
+      dir: "Week 6Kafka",
+      compose: true,
+      ports: [
+        { name: "Order Service", port: "3001", desc: "Producer" },
+        { name: "Email Service", port: "3002", desc: "Consumer" },
+        { name: "Inventory Service", port: "3003", desc: "Consumer" },
+        { name: "Analytics Service", port: "3004", desc: "Consumer" },
+        { name: "Redpanda Console", port: "8080", desc: "Kafka UI" },
+        { name: "Kafka Brokers", port: "9092, 29092", desc: "Internal" },
+        { name: "Schema Registry", port: "8081", desc: "Schemas" },
+      ],
+    },
+    cmds: [
+      { label: "🐳 Start", cmd: 'docker compose up -d --build', dir: 'Week 6Kafka' },
+      { label: "⏹ Stop", cmd: 'docker compose down', dir: 'Week 6Kafka' },
+      { label: "⚡ Create Order", cmd: 'curl -X POST http://localhost:3001/orders', dir: '' },
+      { label: "📦 Batch 100", cmd: 'curl -X POST http://localhost:3001/orders/batch -H "Content-Type: application/json" -d \'{"count":100}\'', dir: '' },
+      { label: "📊 Check Stats", cmd: 'curl http://localhost:3001/stats && curl http://localhost:3002/stats', dir: '' },
+    ],
+    frontend: { name: "📬 Kafka Dashboard", path: "frontend/index.html", dir: "Week 6Kafka" },
+    hasTests: true,
+    testPath: "Week 6Kafka/test.js",
+  },
+  {
+    num: 7,
+    title: "Transactional Outbox Pattern",
+    subtitle: "Atomic DB writes + event publishing. No more 'DB saved but Kafka failed' inconsistencies.",
+    category: "messaging",
+    color: "c7",
+    tags: ["Outbox Pattern", "Transactional", "Eventual Consistency", "PostgreSQL"],
+    prompt: "Implement Outbox Pattern. In one DB transaction: INSERT order + INSERT outbox event. Background worker reads outbox, publishes to Kafka (simulated broker), marks as sent. Ensures reliable event publishing even if broker is down.",
+    readme: null,
+    docker: {
+      dir: "Week 7Outbox Pattern",
+      compose: true,
+      ports: [
+        { name: "Order Service", port: "3000", desc: "HTTP API + outbox writer" },
+        { name: "Order Worker", port: "3071", desc: "Outbox relay" },
+        { name: "Fake Kafka", port: "4080", desc: "Simulated broker" },
+        { name: "PostgreSQL", port: "5432", desc: "Database" },
+      ],
+    },
+    cmds: [
+      { label: "🐳 Start", cmd: 'docker compose up -d --build', dir: 'Week 7Outbox Pattern' },
+      { label: "⏹ Stop", cmd: 'docker compose down', dir: 'Week 7Outbox Pattern' },
+      { label: "⚡ Create Order", cmd: 'curl -X POST http://localhost:3000/orders -H "Content-Type: application/json" -d \'{"product_id":1,"quantity":2}\'', dir: '' },
+      { label: "📊 Outbox Stats", cmd: 'curl http://localhost:3000/outbox/count', dir: '' },
+      { label: "⚠️ Kill Broker", cmd: 'curl -X POST http://localhost:4080/kill', dir: '' },
+    ],
+    frontend: null,
+    hasTests: true,
+    testPath: "Week 7Outbox Pattern/test.js",
+  },
+  {
+    num: 8,
+    title: "Saga Pattern — Distributed Transactions",
+    subtitle: "Orchestration-based saga. Order → Payment → Inventory with compensating transactions on failure.",
+    category: "messaging",
+    color: "c8",
+    tags: ["Saga Pattern", "Orchestration", "Compensating Transactions", "Kafka"],
+    prompt: "Create Saga Orchestration with Kafka. Order Created → Payment Success → Inventory Reserved. If payment fails: Cancel Order. If inventory fails: Refund Payment + Cancel Order. Uses Kafka events with 20% payment fail rate, 15% inventory fail rate.",
+    readme: "Week 8Saga Pattern/README.md",
+    docker: {
+      dir: "Week 8Saga Pattern",
+      compose: true,
+      ports: [
+        { name: "Order Service", port: "3001", desc: "Saga orchestrator" },
+        { name: "Payment Service", port: "3002", desc: "Participant (20% fail)" },
+        { name: "Inventory Service", port: "3003", desc: "Participant (15% fail)" },
+        { name: "Redpanda Console", port: "8080", desc: "Kafka UI" },
+      ],
+    },
+    cmds: [
+      { label: "🐳 Start", cmd: 'docker compose up -d --build', dir: 'Week 8Saga Pattern' },
+      { label: "⏹ Stop", cmd: 'docker compose down', dir: 'Week 8Saga Pattern' },
+      { label: "⚡ Start Saga", cmd: 'curl -X POST http://localhost:3001/orders', dir: '' },
+      { label: "📊 Saga Stats", cmd: 'curl http://localhost:3001/stats', dir: '' },
+    ],
+    frontend: { name: "📋 Saga Dashboard", path: "frontend/index.html", dir: "Week 8Saga Pattern" },
+    hasTests: true,
+    testPath: "Week 8Saga Pattern/test.js",
+  },
+  {
+    num: 9,
+    title: "Idempotency — Prevent Duplicate Payments",
+    subtitle: "Idempotency-Key header ensures clicking Pay 10 times = charged once.",
+    category: "messaging",
+    color: "c9",
+    tags: ["Idempotency", "Payments", "Duplicate Prevention", "API Design"],
+    prompt: "Implement Idempotency Key pattern. Idempotency-Key header on POST /payments stores result. Same key returns cached response. Prevent duplicate payments when user clicks Pay 10 times. Only one payment created.",
+    readme: "Week 9Idempotency/README.md",
+    docker: {
+      dir: "Week 9Idempotency",
+      compose: true,
+      ports: [
+        { name: "Payment Service", port: "4000", desc: "Idempotent API" },
+      ],
+    },
+    cmds: [
+      { label: "🐳 Start", cmd: 'docker compose up -d --build', dir: 'Week 9Idempotency' },
+      { label: "⏹ Stop", cmd: 'docker compose down', dir: 'Week 9Idempotency' },
+      { label: "✅ First Payment", cmd: 'curl -i -X POST http://localhost:4000/payments -H "Idempotency-Key: test-123" -H "Content-Type: application/json" -d \'{"amount":29.99,"currency":"USD"}\'', dir: '' },
+      { label: "🟡 Duplicate", cmd: 'curl -i -X POST http://localhost:4000/payments -H "Idempotency-Key: test-123" -H "Content-Type: application/json" -d \'{"amount":29.99,"currency":"USD"}\'', dir: '' },
+    ],
+    frontend: { name: "🛡️ Idempotency Dashboard", path: "frontend/index.html", dir: "Week 9Idempotency" },
+    hasTests: true,
+    testPath: "Week 9Idempotency/test.js",
+  },
+  {
+    num: 10,
+    title: "Distributed Tracing — OpenTelemetry + Jaeger",
+    subtitle: "Trace requests across Gateway → Order → Payment → Inventory. Find bottlenecks visually.",
+    category: "observability",
+    color: "c10",
+    tags: ["OpenTelemetry", "Jaeger", "Distributed Tracing", "Spans", "Context Propagation"],
+    prompt: "Add OpenTelemetry to all services. Send traces to Jaeger. Track request across Gateway, Order, Payment, Inventory services. View trace IDs and spans as waterfall diagrams. Find bottlenecks visually.",
+    readme: "Week 10Distributed Tracing/README.md",
+    docker: {
+      dir: "Week 10Distributed Tracing",
+      compose: true,
+      ports: [
+        { name: "Gateway", port: "4000", desc: "Root span" },
+        { name: "Order Service", port: "3001", desc: "Child span" },
+        { name: "Payment Service", port: "3002", desc: "Child span" },
+        { name: "Inventory Service", port: "3003", desc: "Child span" },
+        { name: "Jaeger UI", port: "16686", desc: "Trace visualization" },
+      ],
+    },
+    cmds: [
+      { label: "🐳 Start", cmd: 'docker compose up -d --build', dir: 'Week 10Distributed Tracing' },
+      { label: "⏹ Stop", cmd: 'docker compose down', dir: 'Week 10Distributed Tracing' },
+      { label: "⚡ Create Order", cmd: 'curl -X POST http://localhost:4000/orders', dir: '' },
+      { label: "🔍 Open Jaeger", cmd: 'start http://localhost:16686', dir: '' },
+    ],
+    frontend: { name: "🔍 Tracing Dashboard", path: "frontend/index.html", dir: "Week 10Distributed Tracing" },
+    hasTests: true,
+    testPath: "Week 10Distributed Tracing/test.js",
+  },
+  {
+    num: 11,
+    title: "Monitoring — Prometheus + Grafana",
+    subtitle: "Prometheus metrics in Node.js. Grafana dashboards for request count, latency, CPU, memory.",
+    category: "observability",
+    color: "c11",
+    tags: ["Prometheus", "Grafana", "Metrics", "Monitoring", "Dashboards"],
+    prompt: "Add Prometheus metrics to Node.js using prom-client. Track: request count, latency histograms, CPU, memory, event loop lag. Create Grafana dashboard with panels for the four golden signals. Learn production monitoring.",
+    readme: "Week 11Monitoring/README.md",
+    docker: {
+      dir: "Week 11Monitoring",
+      compose: true,
+      ports: [
+        { name: "Node.js App", port: "5000", desc: "Monitored app" },
+        { name: "Prometheus", port: "9090", desc: "Metrics store" },
+        { name: "Grafana", port: "3000", desc: "Dashboards (admin/admin)" },
+        { name: "Metrics Endpoint", port: "5000/metrics", desc: "Raw Prometheus" },
+      ],
+    },
+    cmds: [
+      { label: "🐳 Start", cmd: 'docker compose up -d --build', dir: 'Week 11Monitoring' },
+      { label: "⏹ Stop", cmd: 'docker compose down', dir: 'Week 11Monitoring' },
+      { label: "📊 Open Grafana", cmd: 'start http://localhost:3000', dir: '' },
+      { label: "📈 Prometheus", cmd: 'start http://localhost:9090', dir: '' },
+      { label: "🔢 Raw Metrics", cmd: 'curl http://localhost:5000/metrics', dir: '' },
+    ],
+    frontend: { name: "📊 Monitoring Dashboard", path: "frontend/index.html", dir: "Week 11Monitoring" },
+    hasTests: true,
+    testPath: "Week 11Monitoring/test.js",
+  },
+  {
+    num: 12,
+    title: "AWS Services Locally — LocalStack",
+    subtitle: "Run S3, SQS, SNS, Lambda, DynamoDB on your machine for free with LocalStack.",
+    category: "cloud",
+    color: "c12",
+    tags: ["LocalStack", "AWS", "S3", "SQS", "SNS", "DynamoDB", "Lambda"],
+    prompt: "Learn AWS locally using LocalStack. Create S3 buckets, SQS queues, SNS topics, Lambda functions, and DynamoDB tables using Node.js AWS SDK v3. All services run on localhost:4566 for free.",
+    readme: "Week 12 AWS Locally/README.md",
+    docker: {
+      dir: "Week 12 AWS Locally",
+      compose: true,
+      ports: [
+        { name: "LocalStack", port: "4566", desc: "All AWS services" },
+        { name: "S3", port: "4566", desc: "Object storage" },
+        { name: "SQS", port: "4566", desc: "Queue service" },
+        { name: "SNS", port: "4566", desc: "Notification service" },
+        { name: "DynamoDB", port: "4566", desc: "NoSQL database" },
+        { name: "Lambda", port: "4566", desc: "Serverless functions" },
+      ],
+    },
+    cmds: [
+      { label: "🐳 Start", cmd: 'docker compose up -d --build', dir: 'Week 12 AWS Locally' },
+      { label: "⏹ Stop", cmd: 'docker compose down', dir: 'Week 12 AWS Locally' },
+      { label: "⚡ Run All Examples", cmd: 'docker compose run examples node demo.js', dir: 'Week 12 AWS Locally' },
+      { label: "📦 S3 Example", cmd: 'docker compose run examples node s3-example.js', dir: 'Week 12 AWS Locally' },
+    ],
+    frontend: null,
+    hasTests: true,
+    testPath: "Week 12 AWS Locally/test.js",
+  },
+  {
+    num: 13,
+    title: "Kubernetes — Orchestration",
+    subtitle: "Deploy Mini Amazon on kind cluster. Deployments, Services, HPA, Ingress, self-healing.",
+    category: "cloud",
+    color: "c13",
+    tags: ["Kubernetes", "kind", "Deployments", "HPA", "Ingress", "kubectl"],
+    prompt: "Deploy Mini Amazon on Kubernetes using kind. Create Deployments, Services, ConfigMaps, Ingress, Horizontal Pod Autoscalers. Scale replicas 1→5. Test self-healing by killing pods. Run chaos scenarios.",
+    readme: "Week 13Kubernetes/README.md",
+    docker: {
+      dir: "Week 13Kubernetes",
+      compose: false,
+      note: "Uses kind (Kubernetes in Docker) instead of docker-compose",
+      ports: [
+        { name: "Order Service", port: "3001", desc: "K8s Service" },
+        { name: "Email Service", port: "3002", desc: "K8s Service" },
+        { name: "Inventory Service", port: "3003", desc: "K8s Service" },
+        { name: "Analytics Service", port: "3004", desc: "K8s Service" },
+        { name: "Redpanda Console", port: "8080", desc: "K8s Service" },
+      ],
+    },
+    cmds: [
+      { label: "☸️ Create Cluster", cmd: 'kind create cluster --config kind.yaml --wait 120s', dir: 'Week 13Kubernetes' },
+      { label: "🐳 Build Images", cmd: 'docker build -t mini-amazon/order-service:latest ./app/order-service/', dir: 'Week 13Kubernetes' },
+      { label: "📦 Load Images", cmd: 'kind load docker-image mini-amazon/order-service:latest --name mini-amazon', dir: 'Week 13Kubernetes' },
+      { label: "🚀 Deploy All", cmd: 'kubectl apply -f k8s/base/namespace.yaml && kubectl apply -f k8s/base/configmap.yaml && kubectl apply -f k8s/base/redpanda.yaml && kubectl apply -f k8s/apps/', dir: 'Week 13Kubernetes' },
+      { label: "📊 Check Pods", cmd: 'kubectl get pods -n mini-amazon', dir: '' },
+      { label: "🗑 Clean Up", cmd: 'kind delete cluster --name mini-amazon', dir: 'Week 13Kubernetes' },
+    ],
+    frontend: { name: "☸️ K8s Dashboard", path: "frontend/index.html", dir: "Week 13Kubernetes" },
+    hasTests: true,
+    testPath: "Week 13Kubernetes/test.js",
+  },
+];
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════════════════════
+
+const grid = document.getElementById("weeksGrid");
+const nav = document.getElementById("navLinks");
+
+function renderWeeks(filter = "all") {
+  const filtered = filter === "all" ? WEEKS : WEEKS.filter(w => w.category === filter);
+  grid.innerHTML = filtered.map(w => renderCard(w)).join("");
+  updateNavLinks();
+}
+
+function renderCard(w) {
+  const ports = w.docker.ports || [];
+  const portRows = ports.map(p =>
+    `<tr><td>${p.name}</td><td>${p.port}</td><td>${p.desc}</td></tr>`
+  ).join("");
+
+  const tagHtml = (w.tags || []).map(t => {
+    const cls = ["Docker","Nginx","Kubernetes","kind","kubectl","Node.js","Express"].includes(t) ? "t-accent" :
+                ["Redis","Cache-Aside","Consistent Hashing","Hash Ring","Caching"].includes(t) ? "t-green" :
+                ["PostgreSQL","Replication","Database"].includes(t) ? "t-orange" :
+                ["Kafka","Redpanda","Event-Driven","Outbox Pattern","Saga Pattern"].includes(t) ? "t-purple" :
+                ["Prometheus","Grafana","OpenTelemetry","Jaeger","Metrics","Monitoring","Distributed Tracing"].includes(t) ? "t-red" :
+                ["LocalStack","AWS"].includes(t) ? "t-yellow" : "";
+    return `<span class="tag ${cls}">${t}</span>`;
+  }).join("");
+
+  const theoryLines = w.prompt.split(". ").filter(Boolean);
+  const theoryHtml = theoryLines.map(l => `<p>• ${l}${l.endsWith(".") ? "" : "."}</p>`).join("");
+
+  const cmdsHtml = (w.cmds || []).map(c => `
+    <div class="cmd-block">
+      <button class="cmd-copy" onclick="copyCmd('${encodeCmd(c.cmd)}')">Copy</button>
+      <span class="cmd-prompt">$ </span>${escapeHtml(c.cmd)}
+      <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">cd ${c.dir}</div>
+    </div>
+  `).join("");
+
+  const frontHtml = w.frontend ? `
+    <div class="frontend-preview">
+      <span class="preview-icon">${w.frontend.name.split(" ")[0]}</span>
+      <div>
+        <strong>${w.frontend.name}</strong>
+        <div style="font-size:11px;color:var(--text-dim);">
+          Open <code>${w.frontend.dir}/${w.frontend.path}</code> in your browser
+        </div>
+      </div>
+    </div>
+  ` : "";
+
+  // Derive the prompt.md path (Week 1 and 3 have different paths vs docker.dir)
+  const promptDirs = {
+    1: "Week 1_Docker_Node.js_Foundation",
+    3: "Week 3Redis Cache",
+  };
+  const promptDir = promptDirs[w.num] || w.docker.dir;
+  const pFile = w.num === 1 ? "Aiprompt.md" : "prompt.md";
+  const readmeLink = w.readme
+    ? `<div style="margin:8px 0;font-size:12px;display:flex;gap:12px;">
+        📝 <a href="../${promptDir}/${pFile}" style="color:var(--text-dim);text-decoration:none;" target="_blank">View prompt.md →</a>
+        📖 <a href="../${w.readme}" style="color:var(--accent);text-decoration:none;" target="_blank">Read full theory →</a>
+       </div>`
+    : `<div style="margin:8px 0;font-size:12px;">📝 <a href="../${promptDir}/${pFile}" style="color:var(--text-dim);text-decoration:none;" target="_blank">View prompt.md →</a></div>`;
+
+  const dockerNote = w.docker.note
+    ? `<div style="font-size:12px;color:var(--yellow);margin-bottom:8px;">ℹ️ ${escapeHtml(w.docker.note)}</div>`
+    : "";
+
+  const testLink = w.hasTests
+    ? `<a href="../${w.testPath}" style="color:var(--green);text-decoration:none;font-size:12px;" target="_blank">🧪 View Load Test →</a>`
+    : "";
+
+  return `
+    <div class="week-card" data-category="${w.category}" data-num="${w.num}">
+      <div class="card-header" onclick="toggleCard(this)">
+        <div class="week-num ${w.color}" style="position:relative;">
+          ${w.num}
+          <span class="status-dot loading" id="dot-${w.num}" style="position:absolute;top:-4px;right:-4px;width:8px;height:8px;"></span>
+        </div>
+        <div class="card-info">
+          <div class="title">Week ${w.num}: ${w.title}</div>
+          <div class="subtitle">${w.subtitle}</div>
+          <div class="card-status-row">
+            <span class="status-dot loading" id="dot-sm-${w.num}" style="width:6px;height:6px;"></span>
+            <span class="status-label" id="status-${w.num}">Checking...</span>
+            <span class="container-count" id="count-${w.num}"></span>
+          </div>
+        </div>
+        <span class="expand-icon">▼</span>
+      </div>
+
+      <div class="card-tags">${tagHtml}</div>
+
+      <div class="card-body">
+        <div class="card-body-inner">
+
+          <!-- Theory -->
+          <div class="theory-section">
+            <h4>📖 Theory / Prompt</h4>
+            <div class="theory-content">${theoryHtml}</div>
+            ${readmeLink}
+          </div>
+
+          <!-- Frontend -->
+          ${frontHtml}
+
+          <!-- Actions -->
+          <div class="action-buttons" id="actions-${w.num}">
+            <button class="action-btn primary" id="start-${w.num}" onclick="startWeek(${w.num})">🐳 Start</button>
+            <button class="action-btn" id="stop-${w.num}" onclick="stopWeek(${w.num})">⏹ Stop</button>
+            <button class="action-btn yellow" id="restart-${w.num}" onclick="restartWeek(${w.num})">🔄 Restart</button>
+            ${w.frontend ? `<button class="action-btn green" onclick="window.open('../${w.frontend.dir}/${w.frontend.path}','_blank')">📊 Dashboard</button>` : ""}
+            ${testLink ? `<button class="action-btn orange" onclick="copyCmd('${encodeCmd('cd ' + w.docker.dir + ' && docker compose --profile load-test run k6')}')">🧪 Load Test</button>` : ""}
+            <a href="../${w.docker.dir}" class="action-btn purple" target="_blank">📂 Open Folder →</a>
+          </div>
+
+          <!-- Docker Commands -->
+          <h4 style="font-size:12px;font-weight:600;color:var(--text-dim);margin-bottom:6px;">🐳 Docker Commands</h4>
+          ${dockerNote}
+          ${cmdsHtml}
+
+          <!-- Port Mapping -->
+          ${portRows ? `
+            <h4 style="font-size:12px;font-weight:600;color:var(--text-dim);margin:12px 0 6px;">🔌 Port Mapping</h4>
+            <table class="port-table">
+              <thead><tr><th>Service</th><th>Port</th><th>Description</th></tr></thead>
+              <tbody>${portRows}</tbody>
+            </table>
+          ` : ""}
+
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function toggleCard(header) {
+  const card = header.closest(".week-card");
+  card.classList.toggle("expanded");
+}
+
+function updateNavLinks() {
+  nav.innerHTML = WEEKS.map(w =>
+    `<a href="#" onclick="scrollToWeek(${w.num}); return false;">W${w.num}</a>`
+  ).join("");
+}
+
+function scrollToWeek(num) {
+  const card = document.querySelector(`[data-num="${num}"]`);
+  if (card) {
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+    card.classList.add("expanded");
+  }
+}
+
+function filterWeeks(cat) {
+  document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+  const btn = document.querySelector(`[data-filter="${cat}"]`);
+  if (btn) btn.classList.add("active");
+  document.querySelectorAll(".week-card").forEach(c => {
+    c.style.display = (cat === "all" || c.dataset.category === cat) ? "" : "none";
+  });
+}
+
+function expandAll(expand) {
+  document.querySelectorAll(".week-card").forEach(c => {
+    if (c.style.display !== "none") {
+      c.classList.toggle("expanded", expand);
+    }
+  });
+}
+
+function copyCmd(encoded) {
+  const cmd = decodeURIComponent(encoded);
+  navigator.clipboard.writeText(cmd).then(() => {
+    const toast = document.createElement("div");
+    toast.className = "toast";
+    toast.textContent = "✅ Command copied to clipboard";
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 3000);
+  });
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function encodeCmd(s) {
+  return encodeURIComponent(s);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  LIVE DOCKER STATUS — polls /api/status every 5 seconds
+// ═══════════════════════════════════════════════════════════════
+
+const STATUS_URL = "/api/status";
+let statusData = null;
+
+async function pollStatus() {
+  try {
+    const res = await fetch(STATUS_URL);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    statusData = await res.json();
+    updateStatusUI(statusData);
+  } catch (err) {
+    // Server not running — show offline state
+    document.getElementById("statPollTime").textContent = "⚠️ Status server not running";
+    document.getElementById("statPollTime").style.color = "var(--red)";
+    document.getElementById("statRunning").textContent = "—";
+    document.getElementById("statContainers").textContent = "—";
+    document.getElementById("statPartial").textContent = "—";
+    document.getElementById("statK8s").textContent = "—";
+
+    // Show all dots as stopped
+    for (const w of WEEKS) {
+      const dot = document.getElementById(`dot-${w.num}`);
+      const smDot = document.getElementById(`dot-sm-${w.num}`);
+      const label = document.getElementById(`status-${w.num}`);
+      if (dot) dot.className = "status-dot stopped";
+      if (smDot) smDot.className = "status-dot stopped";
+      if (label) label.textContent = "Server offline";
+    }
+  }
+}
+
+function updateStatusUI(data) {
+  const s = data.summary;
+
+  // Global status bar
+  document.getElementById("statRunning").textContent = s.running;
+  document.getElementById("statRunning").className = "stat-value " + (s.running > 0 ? "green" : "muted");
+
+  document.getElementById("statPartial").textContent = s.partial;
+  document.getElementById("statPartial").className = "stat-value " + (s.partial > 0 ? "yellow" : "muted");
+
+  // K8s
+  const k8sWeek = data.weeks && data.weeks["13"];
+  const k8sRunning = k8sWeek && k8sWeek.status === "running";
+  document.getElementById("statK8s").textContent = k8sRunning ? "✅ Active" : "⏹ Stopped";
+  document.getElementById("statK8s").className = "stat-value " + (k8sRunning ? "green" : "muted");
+
+  document.getElementById("statContainers").textContent = s.totalContainers;
+  document.getElementById("statContainers").className = "stat-value accent";
+
+  const pollTime = document.getElementById("statPollTime");
+  pollTime.textContent = `${s.totalDockerContainers} total running · polled ${new Date(data.lastPoll).toLocaleTimeString()}`;
+  pollTime.style.color = "";
+
+  // Per-week status dots
+  for (const [numStr, weekData] of Object.entries(data.weeks || {})) {
+    const { status, runningKeyContainers, totalKeyContainers, matchedContainers } = weekData;
+    const cls = status === "running" ? "running" : status === "partial" ? "partial" : "stopped";
+    const label = status === "running" ? "🟢 Running" : status === "partial" ? "🟡 Partial" : "🔴 Stopped";
+
+    // Big dot on number
+    const dot = document.getElementById(`dot-${numStr}`);
+    if (dot) dot.className = `status-dot ${cls}`;
+
+    // Small dot in status row
+    const smDot = document.getElementById(`dot-sm-${numStr}`);
+    if (smDot) smDot.className = `status-dot ${cls}`;
+
+    // Status label
+    const statusEl = document.getElementById(`status-${numStr}`);
+    if (statusEl) {
+      const detail = status === "running"
+        ? `🟢 Running (${runningKeyContainers}/${totalKeyContainers} services)`
+        : status === "partial"
+          ? `🟡 Partial (${runningKeyContainers}/${totalKeyContainers} services)`
+          : weekData.isK8s ? "Kubernetes (kind)" : "🔴 Stopped";
+      statusEl.textContent = detail;
+    }
+
+    // Container count
+    const countEl = document.getElementById(`count-${numStr}`);
+    if (countEl && matchedContainers && matchedContainers.length > 0) {
+      countEl.textContent = `· ${matchedContainers.slice(0, 3).join(", ")}`;
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  LIVE DOCKER CONTROL — start / stop / restart weeks via API
+// ═══════════════════════════════════════════════════════════════
+
+const API_BASE = "";
+
+async function apiCall(num, action, btnId) {
+  const btn = document.getElementById(btnId);
+  const originalText = btn ? btn.textContent : '';
+  const labels = { start: '🐳 Start', stop: '⏹ Stop', restart: '🔄 Restart' };
+  const loading = { start: '⏳ Starting...', stop: '⏳ Stopping...', restart: '⏳ Restarting...' };
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = loading[action] || '⏳ Working...';
+    btn.style.opacity = '0.7';
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/api/week/${num}/${action}`, { method: 'POST' });
+    const data = await res.json();
+
+    if (data.status === 'ok') {
+      showToast(`✅ Week ${num}: ${data.message}`);
+      // Refresh status immediately
+      await pollStatus();
+    } else if (data.status === 'info') {
+      // K8s info message — show in a larger modal-like toast
+      showToast(`ℹ️ Week ${num} uses kind — see terminal for manual setup steps`, 'info', 8000);
+    } else {
+      showToast(`❌ Week ${num}: ${data.message}`, 'error', 8000);
+    }
+  } catch (err) {
+    showToast(`❌ Connection failed — is the status server running? (${err.message})`, 'error', 6000);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = labels[action] || originalText;
+      btn.style.opacity = '1';
+    }
+  }
+}
+
+function startWeek(num) {
+  apiCall(num, 'start', `start-${num}`);
+}
+function stopWeek(num) {
+  apiCall(num, 'stop', `stop-${num}`);
+}
+function restartWeek(num) {
+  apiCall(num, 'restart', `restart-${num}`);
+}
+
+// ── Enhanced toast with types ──
+function showToast(msg, type = 'success', duration = 3000) {
+  const toast = document.createElement("div");
+  toast.className = "toast";
+  if (type === 'error') toast.style.borderColor = 'var(--red)';
+  if (type === 'error') toast.style.color = 'var(--red)';
+  if (type === 'info') toast.style.borderColor = 'var(--accent)';
+  if (type === 'info') toast.style.color = 'var(--accent)';
+  toast.textContent = msg;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    if (toast.parentNode) toast.remove();
+  }, duration);
+}
+
+// ── Init ──
+renderWeeks("all");
+
+// Start polling after a short delay (let the page render first)
+setTimeout(() => {
+  pollStatus();
+  setInterval(pollStatus, 5000);
+}, 500);
+</script>
+
+</body>
+</html>

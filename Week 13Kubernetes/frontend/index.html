@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Week 13: Kubernetes — Mini Amazon Dashboard</title>
+  <style>
+    :root {
+      --bg-primary: #0f172a;
+      --bg-secondary: #1e293b;
+      --bg-card: #1e293b;
+      --bg-hover: #334155;
+      --border: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --purple: #a855f7;
+      --pink: #ec4899;
+      --orange: #f97316;
+      --cyan: #06b6d4;
+      --k8s-blue: #326ce5;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+    }
+    .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+    /* Header */
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 20px 0; border-bottom: 1px solid var(--border); margin-bottom: 24px;
+      flex-wrap: wrap; gap: 12px;
+    }
+    header h1 { font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
+    header h1 .k8s { color: var(--k8s-blue); }
+    header h1 .kafka-accent { color: var(--accent); }
+    .badge {
+      background: var(--accent); color: white; padding: 4px 12px;
+      border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    .badge.k8s { background: var(--k8s-blue); }
+
+    /* Architecture Flow */
+    .architecture {
+      display: flex; align-items: center; justify-content: center;
+      gap: 8px; padding: 20px; background: var(--bg-card);
+      border: 1px solid var(--border); border-radius: 12px; margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .arch-node {
+      padding: 10px 18px; border-radius: 8px; font-size: 0.85rem;
+      font-weight: 600; text-align: center; min-width: 90px;
+    }
+    .arch-node.producer { background: var(--accent); color: white; }
+    .arch-node.broker {
+      background: linear-gradient(135deg, var(--purple), var(--pink));
+      color: white; position: relative;
+    }
+    .arch-node.consumer1 { background: var(--green); color: white; }
+    .arch-node.consumer2 { background: var(--orange); color: white; }
+    .arch-node.consumer3 { background: var(--cyan); color: white; }
+    .arch-arrow { color: var(--text-secondary); font-size: 1.2rem; }
+    .arch-label { font-size: 0.65rem; color: var(--text-muted); margin-top: 4px; }
+
+    /* Metrics Grid */
+    .metrics-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+    .metric-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; transition: all 0.3s;
+    }
+    .metric-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .metric-card .label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .metric-card .value { font-size: 1.8rem; font-weight: 700; margin-top: 4px; }
+    .metric-card .sub { font-size: 0.8rem; color: var(--text-secondary); margin-top: 4px; }
+    .metric-card .bar {
+      height: 4px; border-radius: 2px; margin-top: 8px;
+      transition: width 0.5s ease;
+    }
+
+    /* K8s Cluster Info */
+    .cluster-info {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px; margin-bottom: 24px;
+    }
+    .cluster-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px; text-align: center;
+    }
+    .cluster-card .label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; }
+    .cluster-card .value { font-size: 1.2rem; font-weight: 700; margin-top: 4px; color: var(--k8s-blue); }
+
+    /* Service Cards */
+    .services-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+    .service-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; position: relative;
+      overflow: hidden;
+    }
+    .service-card .service-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+    }
+    .service-card .service-name {
+      font-weight: 600; font-size: 0.95rem; display: flex; align-items: center; gap: 8px;
+    }
+    .service-card .service-name .dot {
+      width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+    }
+    .service-card .service-type {
+      font-size: 0.7rem; padding: 2px 8px; border-radius: 999px;
+      font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .service-card .service-type.producer { background: rgba(59,130,246,0.2); color: var(--accent); }
+    .service-card .service-type.consumer { background: rgba(34,197,94,0.2); color: var(--green); }
+    .service-stat {
+      display: flex; justify-content: space-between; padding: 6px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.85rem;
+    }
+    .service-stat:last-child { border-bottom: none; }
+    .service-stat .stat-label { color: var(--text-secondary); }
+    .service-stat .stat-value { font-weight: 600; }
+
+    /* Controls */
+    .controls {
+      display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 24px;
+      padding: 16px; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; align-items: center;
+    }
+    .controls label { font-size: 0.85rem; color: var(--text-secondary); }
+    button, select {
+      background: var(--bg-hover); color: var(--text-primary);
+      border: 1px solid var(--border); padding: 8px 16px;
+      border-radius: 8px; cursor: pointer; font-size: 0.85rem;
+      transition: all 0.2s; font-weight: 500;
+    }
+    button:hover { background: var(--accent); border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); }
+    button.primary:hover { background: var(--accent-hover); }
+    button.danger { background: var(--red); border-color: var(--red); }
+    button.danger:hover { opacity: 0.85; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.k8s { background: var(--k8s-blue); border-color: var(--k8s-blue); }
+    button.k8s:hover { opacity: 0.85; }
+    input[type="number"] {
+      background: var(--bg-hover); color: var(--text-primary);
+      border: 1px solid var(--border); padding: 8px 12px;
+      border-radius: 8px; font-size: 0.85rem; width: 80px;
+    }
+    .rate-indicator {
+      margin-left: auto; display: flex; align-items: center; gap: 8px;
+      font-size: 0.85rem;
+    }
+    .rate-indicator .pulse {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--green);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    /* Event Log */
+    .event-section { margin-bottom: 24px; }
+    .event-section h2 { font-size: 1.1rem; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+    .event-log {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; max-height: 300px; overflow-y: auto;
+    }
+    .event-entry {
+      padding: 8px 16px; border-bottom: 1px solid rgba(255,255,255,0.05);
+      font-family: 'Cascadia Code', 'Fira Code', monospace;
+      font-size: 0.75rem; display: flex; gap: 12px; align-items: flex-start;
+    }
+    .event-entry:last-child { border-bottom: none; }
+    .event-entry .event-time { color: var(--text-muted); min-width: 80px; }
+    .event-entry .event-service {
+      padding: 1px 6px; border-radius: 4px; font-size: 0.7rem;
+      font-weight: 600; min-width: 80px; text-align: center;
+    }
+    .event-entry .event-service.order { background: rgba(59,130,246,0.2); color: var(--accent); }
+    .event-entry .event-service.email { background: rgba(34,197,94,0.2); color: var(--green); }
+    .event-entry .event-service.inventory { background: rgba(249,115,22,0.2); color: var(--orange); }
+    .event-entry .event-service.analytics { background: rgba(6,182,212,0.2); color: var(--cyan); }
+    .event-entry .event-msg { color: var(--text-secondary); flex: 1; }
+
+    /* Charts */
+    .charts-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+    .chart-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px;
+    }
+    .chart-card h3 { font-size: 0.9rem; margin-bottom: 12px; color: var(--text-secondary); }
+    .chart-card canvas { width: 100% !important; height: 200px !important; }
+
+    /* Theory Section */
+    .theory-section {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px; margin-bottom: 24px;
+    }
+    .theory-section h2 { font-size: 1rem; margin-bottom: 16px; color: var(--k8s-blue); }
+    .theory-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 16px;
+    }
+    .theory-card {
+      background: rgba(255,255,255,0.03); border-radius: 8px; padding: 14px;
+      border-left: 3px solid var(--k8s-blue);
+    }
+    .theory-card h4 { font-size: 0.85rem; margin-bottom: 6px; }
+    .theory-card p { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.5; }
+
+    /* Loading */
+    .loading { text-align: center; color: var(--text-muted); padding: 40px; font-size: 0.9rem; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .architecture { flex-direction: column; }
+      .arch-arrow { transform: rotate(90deg); }
+      .controls { flex-direction: column; align-items: stretch; }
+      .rate-indicator { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>⎈ <span class="k8s">Kubernetes</span> <span class="kafka-accent">Kafka</span> — Mini Amazon</h1>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="badge k8s">Week 13</span>
+        <span id="connection-status" class="badge" style="background:var(--yellow);">Checking...</span>
+      </div>
+    </header>
+
+    <!-- Architecture Flow -->
+    <div class="architecture">
+      <div>
+        <div class="arch-node producer">Order Service</div>
+        <div class="arch-label">Producer</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div>
+        <div class="arch-node broker" style="padding:14px 24px;">Kafka / Redpanda</div>
+        <div class="arch-label">3 Partitions</div>
+      </div>
+      <div style="display:flex;gap:4px;align-items:center;">
+        <div class="arch-arrow">→</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-arrow">→</div>
+      </div>
+      <div>
+        <div class="arch-node consumer1">📧 Email</div>
+        <div class="arch-label">Consumer</div>
+      </div>
+      <div>
+        <div class="arch-node consumer2">📦 Inventory</div>
+        <div class="arch-label">Consumer</div>
+      </div>
+      <div>
+        <div class="arch-node consumer3">📊 Analytics</div>
+        <div class="arch-label">Consumer</div>
+      </div>
+    </div>
+
+    <!-- K8s Cluster Info -->
+    <div class="cluster-info">
+      <div class="cluster-card"><div class="label">Cluster</div><div class="value">mini-amazon</div><div class="label">kind</div></div>
+      <div class="cluster-card"><div class="label">Namespace</div><div class="value">mini-amazon</div><div class="label">isolated</div></div>
+      <div class="cluster-card"><div class="label">Nodes</div><div class="value" id="node-count">3</div><div class="label">1 cp + 2 workers</div></div>
+      <div class="cluster-card"><div class="label">Replicas</div><div class="value" id="replica-count">2</div><div class="label">per service</div></div>
+      <div class="cluster-card"><div class="label">Ingress</div><div class="value" style="font-size:0.85rem;">nginx</div><div class="label">mini-amazon.local</div></div>
+    </div>
+
+    <!-- Global Metrics -->
+    <div class="metrics-grid" id="global-metrics">
+      <div class="metric-card">
+        <div class="label">Total Orders</div>
+        <div class="value" id="total-orders">0</div>
+        <div class="sub">produced</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Total Emails</div>
+        <div class="value" id="total-emails">0</div>
+        <div class="sub">sent</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Items Reserved</div>
+        <div class="value" id="total-reserved">0</div>
+        <div class="sub">inventory</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Total Revenue</div>
+        <div class="value" id="total-revenue">$0</div>
+        <div class="sub">tracked</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Current Throughput</div>
+        <div class="value" id="current-throughput">0</div>
+        <div class="sub">orders/sec</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Consumer Lag</div>
+        <div class="value" id="total-lag">0</div>
+        <div class="sub">messages behind</div>
+        <div class="bar" id="lag-bar" style="width:0%;background:var(--yellow);"></div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <label>Generate Order:</label>
+      <button class="primary" onclick="generateOrder()">⚡ Create Order</button>
+      <button onclick="generateBatch()">📦 Batch (100)</button>
+      <label>Auto-Fire:</label>
+      <input type="number" id="auto-rate" value="10" min="1" max="100">
+      <label style="font-size:0.75rem;">/sec</label>
+      <input type="number" id="auto-duration" value="10" min="1" max="60" style="width:60px;">
+      <label style="font-size:0.75rem;">sec</label>
+      <button id="auto-btn" onclick="toggleAutoFire()">▶ Auto</button>
+      <button onclick="refreshAll()">🔄 Refresh</button>
+      <div class="rate-indicator">
+        <span class="pulse" id="pulse-dot"></span>
+        <span id="live-indicator">Live on K8s</span>
+      </div>
+    </div>
+
+    <!-- Service Cards -->
+    <div class="services-grid" id="services-grid"></div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>📂 Orders by Category</h3>
+        <canvas id="category-chart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>🏙️ Orders by City</h3>
+        <canvas id="city-chart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>🕐 Hourly Distribution</h3>
+        <canvas id="hourly-chart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>📈 Throughput Over Time</h3>
+        <canvas id="throughput-chart"></canvas>
+      </div>
+    </div>
+
+    <!-- Event Log -->
+    <div class="event-section">
+      <h2>📋 Event Log</h2>
+      <div class="event-log" id="event-log">
+        <div class="loading">Waiting for events...</div>
+      </div>
+    </div>
+
+    <!-- Theory -->
+    <div class="theory-section">
+      <h2>📖 Kubernetes + Kafka — Event-Driven Microservices</h2>
+      <div class="theory-grid">
+        <div class="theory-card">
+          <h4>⎈ What is Kubernetes?</h4>
+          <p>Kubernetes (K8s) orchestrates containers across a cluster. It provides self-healing, auto-scaling, service discovery, rolling updates, and declarative configuration — essential for production microservices.</p>
+        </div>
+        <div class="theory-card">
+          <h4>📬 Kafka on Kubernetes</h4>
+          <p>Redpanda (Kafka-compatible) runs as a StatefulSet with persistent storage. Services discover it via DNS (redpanda.mini-amazon.svc.cluster.local:29092). The Ingress Controller routes external traffic.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔄 Horizontal Pod Autoscaler</h4>
+          <p>HPA automatically scales service replicas based on CPU/memory. Order service: 50% CPU target, scales from 2→10 pods. The Metrics Server collects resource utilization every 15s.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🛡️ Self-Healing</h4>
+          <p>If a pod crashes, the ReplicaSet recreates it. If a node fails, pods are rescheduled. PodDisruptionBudgets ensure minimum availability during maintenance (min 1 pod per service).</p>
+        </div>
+        <div class="theory-card">
+          <h4>📊 Consumer Groups</h4>
+          <p>Each microservice runs in its own consumer group (email-service-group, inventory-service-group, analytics-service-group). All three process every order independently — fan-out pattern.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🏗️ kind: Kubernetes in Docker</h4>
+          <p>kind runs full Kubernetes inside Docker containers. Each node is a container. Perfect for local development. Our cluster has 3 nodes (1 control-plane, 2 workers) with port mappings.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ── State ──
+    const SERVICES = [
+      { name: "Order Service", port: 3001, type: "producer", color: "#3b82f6", endpoint: "stats" },
+      { name: "Email Service", port: 3002, type: "consumer", color: "#22c55e", endpoint: "stats" },
+      { name: "Inventory Service", port: 3003, type: "consumer", color: "#f97316", endpoint: "stats" },
+      { name: "Analytics Service", port: 3004, type: "consumer", color: "#06b6d4", endpoint: "stats" },
+    ];
+
+    let statsCache = {};
+    let history = { timestamps: [], rates: [] };
+    let autoFireActive = false;
+    let eventBuffer = [];
+
+    // ── Service URLs ──
+    function url(port, path) {
+      return `http://localhost:${port}${path}`;
+    }
+
+    // ── Fetch with fallback ──
+    async function fetchJson(servicePort, path) {
+      try {
+        const res = await fetch(url(servicePort, path));
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // ── Bar chart helper (canvas) ──
+    function drawBarChart(canvasId, labels, values, colors, maxVal) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = rect.width - 32;
+      const h = 200;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.width = w + "px";
+      canvas.style.height = h + "px";
+      ctx.scale(dpr, dpr);
+
+      ctx.clearRect(0, 0, w, h);
+      if (!labels || labels.length === 0) return;
+
+      const max = maxVal || Math.max(...values, 1);
+      const barGap = 6;
+      const barWidth = Math.min(30, (w - labels.length * barGap) / labels.length);
+      const totalW = labels.length * (barWidth + barGap);
+
+      for (let i = 0; i < labels.length; i++) {
+        const x = (w - totalW) / 2 + i * (barWidth + barGap);
+        const barH = (values[i] / max) * (h - 40);
+        const y = h - 20 - barH;
+
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.beginPath();
+        ctx.roundRect(x, y, barWidth, barH, [3, 3, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(labels[i].substring(0, 8), x + barWidth / 2, h - 5);
+
+        ctx.fillStyle = "#f1f5f9";
+        ctx.font = "bold 10px sans-serif";
+        ctx.fillText(values[i], x + barWidth / 2, y - 4);
+      }
+    }
+
+    // ── Update global metrics ──
+    function updateGlobalMetrics() {
+      const orderStats = statsCache["3001"];
+      const emailStats = statsCache["3002"];
+      const inventoryStats = statsCache["3003"];
+      const analyticsData = statsCache["analytics"];
+
+      const totalOrders = orderStats?.produced || 0;
+      const totalEmails = emailStats?.totalEmailsSent || 0;
+      const totalReserved = inventoryStats?.totalItemsReserved || 0;
+      const totalRevenue = analyticsData?.totalRevenue || 0;
+      const throughput = orderStats?.rate || 0;
+
+      document.getElementById("total-orders").textContent = totalOrders.toLocaleString();
+      document.getElementById("total-emails").textContent = totalEmails.toLocaleString();
+      document.getElementById("total-reserved").textContent = totalReserved.toLocaleString();
+      document.getElementById("total-revenue").textContent = "$" + totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.getElementById("current-throughput").textContent = throughput;
+
+      const lags = [emailStats?.lag || 0, inventoryStats?.lag || 0, (statsCache["3004"]?.lag || 0)];
+      const totalLag = lags.reduce((a, b) => a + b, 0);
+      const maxLag = 10000;
+      document.getElementById("total-lag").textContent = totalLag.toLocaleString();
+      document.getElementById("lag-bar").style.width = Math.min(100, (totalLag / maxLag) * 100) + "%";
+    }
+
+    // ── Update service cards ──
+    function updateServiceCards() {
+      const grid = document.getElementById("services-grid");
+      let html = "";
+
+      for (const svc of SERVICES) {
+        const data = statsCache[String(svc.port)];
+        if (!data) {
+          html += `<div class="service-card" style="opacity:0.5;">
+            <div class="service-header">
+              <div class="service-name"><span class="dot" style="background:${svc.color}"></span>${svc.name}</div>
+              <span class="service-type ${svc.type}">${svc.type}</span>
+            </div>
+            <div style="color:var(--text-muted);padding:12px;text-align:center;">Waiting for connection...</div>
+          </div>`;
+          continue;
+        }
+
+        let statsRows = "";
+        for (const [key, val] of Object.entries(data)) {
+          if (typeof val === "number" && !key.includes("time") && key !== "service" && key !== "startTime") {
+            const label = key.replace(/([A-Z])/g, " $1").replace(/^./, s => s.toUpperCase());
+            const value = typeof val === "number" ? val.toLocaleString() : val;
+            statsRows += `<div class="service-stat"><span class="stat-label">${label}</span><span class="stat-value">${value}</span></div>`;
+          }
+        }
+
+        // Add pod/node info from k8s
+        if (data.node) {
+          statsRows += `<div class="service-stat"><span class="stat-label">Pod</span><span class="stat-value" style="font-size:0.75rem;">${data.node}</span></div>`;
+        }
+        if (data.namespace) {
+          statsRows += `<div class="service-stat"><span class="stat-label">Namespace</span><span class="stat-value" style="font-size:0.75rem;">${data.namespace}</span></div>`;
+        }
+
+        html += `<div class="service-card">
+          <div class="service-header">
+            <div class="service-name"><span class="dot" style="background:${svc.color}"></span>${svc.name}</div>
+            <span class="service-type ${svc.type}">${svc.type}</span>
+          </div>
+          ${statsRows}
+        </div>`;
+      }
+
+      grid.innerHTML = html;
+    }
+
+    // ── Update charts ──
+    function updateCharts() {
+      const analytics = statsCache["analytics"];
+      if (!analytics) return;
+
+      const colors = ["#3b82f6","#22c55e","#f97316","#a855f7","#ec4899","#eab308","#06b6d4","#ef4444","#14b8a6","#f43f5e"];
+
+      if (analytics.ordersByCategory) {
+        drawBarChart("category-chart", analytics.ordersByCategory.map(c => c.category), analytics.ordersByCategory.map(c => c.count), colors);
+      }
+
+      if (analytics.ordersByCity) {
+        const cities = analytics.ordersByCity.slice(0, 8);
+        drawBarChart("city-chart", cities.map(c => c.city.substring(0, 6)), cities.map(c => c.count), colors);
+      }
+
+      if (analytics.hourlyBuckets && analytics.hourlyBuckets.length > 0) {
+        drawBarChart("hourly-chart", analytics.hourlyBuckets.map(h => h.hour + "h"), analytics.hourlyBuckets.map(h => h.count), colors);
+      }
+
+      if (history.timestamps.length > 0) {
+        const recent = history.rates.slice(-20);
+        const labels = history.timestamps.slice(-20).map(t => new Date(t).toLocaleTimeString());
+        drawBarChart("throughput-chart", labels, recent, colors, Math.max(...recent, 1) * 1.2);
+      }
+    }
+
+    // ── Update event log ──
+    function updateEventLog() {
+      const log = document.getElementById("event-log");
+      if (eventBuffer.length === 0) {
+        log.innerHTML = '<div class="loading">Waiting for events...</div>';
+        return;
+      }
+
+      log.innerHTML = eventBuffer.slice(0, 100).map(e => {
+        const time = new Date(e.time).toLocaleTimeString();
+        const svcClass = e.service === "order-service" ? "order" :
+          e.service === "email-service" ? "email" :
+          e.service === "inventory-service" ? "inventory" : "analytics";
+        return `<div class="event-entry">
+          <span class="event-time">${time}</span>
+          <span class="event-service ${svcClass}">${e.service}</span>
+          <span class="event-msg">${e.msg}</span>
+        </div>`;
+      }).join("");
+    }
+
+    // ── Refresh service stats ──
+    async function refreshAll() {
+      for (const svc of SERVICES) {
+        const data = await fetchJson(svc.port, "/" + svc.endpoint);
+        if (data) statsCache[String(svc.port)] = data;
+      }
+
+      const analyticsData = await fetchJson(3004, "/analytics");
+      if (analyticsData) statsCache["analytics"] = analyticsData;
+
+      const orders = await fetchJson(3001, "/orders?limit=5");
+      if (orders?.orders) {
+        for (const o of orders.orders) {
+          eventBuffer.unshift({ time: o.timestamp, service: "order-service", msg: `Order ${o.orderId}: ${o.quantity}x ${o.item} ($${o.total})` });
+        }
+      }
+
+      const emails = await fetchJson(3002, "/emails");
+      if (emails?.emails) {
+        for (const e of emails.emails) {
+          eventBuffer.unshift({ time: e.sentAt, service: "email-service", msg: `Email sent to ${e.to}: ${e.subject}` });
+        }
+      }
+
+      const reservations = await fetchJson(3003, "/reservations");
+      if (reservations?.reservations) {
+        for (const r of reservations.reservations) {
+          eventBuffer.unshift({ time: r.timestamp, service: "inventory-service", msg: `Reserved ${r.quantity}x ${r.itemName} (${r.remaining} remaining)` });
+        }
+      }
+
+      const analyticsEvents = await fetchJson(3004, "/recent");
+      if (analyticsEvents?.events) {
+        for (const e of analyticsEvents.events) {
+          eventBuffer.unshift({ time: e.timestamp, service: "analytics-service", msg: `Processed order ${e.orderId}: $${e.revenue} [${e.category}]` });
+        }
+      }
+
+      const orderStats = statsCache["3001"];
+      if (orderStats?.rate !== undefined) {
+        history.timestamps.push(Date.now());
+        history.rates.push(orderStats.rate);
+        if (history.timestamps.length > 20) {
+          history.timestamps.shift();
+          history.rates.shift();
+        }
+      }
+
+      if (eventBuffer.length > 200) {
+        eventBuffer = eventBuffer.slice(0, 200);
+      }
+
+      updateGlobalMetrics();
+      updateServiceCards();
+      updateCharts();
+      updateEventLog();
+    }
+
+    // ── Actions ──
+    async function generateOrder() {
+      const res = await fetchJson(3001, "/orders");
+      if (res) {
+        const o = res.order;
+        eventBuffer.unshift({ time: new Date().toISOString(), service: "order-service", msg: `Created: ${o.quantity}x ${o.item} ($${o.total}) for ${o.userId}` });
+        await refreshAll();
+      }
+    }
+
+    async function generateBatch() {
+      const res = await fetchJson(3001, "/orders/batch");
+      if (res) {
+        eventBuffer.unshift({ time: new Date().toISOString(), service: "order-service", msg: `Batch: ${res.count} orders created` });
+        await refreshAll();
+      }
+    }
+
+    let autoInterval = null;
+    function toggleAutoFire() {
+      const btn = document.getElementById("auto-btn");
+      if (autoFireActive) {
+        clearInterval(autoInterval);
+        autoFireActive = false;
+        btn.textContent = "▶ Auto";
+        btn.classList.remove("danger");
+        return;
+      }
+
+      const rate = parseInt(document.getElementById("auto-rate").value) || 10;
+      const duration = parseInt(document.getElementById("auto-duration").value) || 10;
+      autoFireActive = true;
+      btn.textContent = "⏹ Stop";
+      btn.classList.add("danger");
+
+      let remaining = duration;
+      autoInterval = setInterval(async () => {
+        if (remaining <= 0) {
+          clearInterval(autoInterval);
+          autoFireActive = false;
+          btn.textContent = "▶ Auto";
+          btn.classList.remove("danger");
+          return;
+        }
+        for (let i = 0; i < rate; i++) {
+          await fetchJson(3001, "/orders");
+        }
+        eventBuffer.unshift({ time: new Date().toISOString(), service: "order-service", msg: `Auto-fire: ${rate} orders (${remaining}s left)` });
+        remaining--;
+        await refreshAll();
+      }, 1000);
+    }
+
+    // ── Connection check ──
+    async function checkConnection() {
+      const status = document.getElementById("connection-status");
+      const healthy = await fetchJson(3001, "/health");
+      if (healthy) {
+        status.textContent = "● Connected";
+        status.style.background = "#22c55e";
+      } else {
+        status.textContent = "● Disconnected";
+        status.style.background = "#ef4444";
+      }
+    }
+
+    // ── Canvas roundRect polyfill ──
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, radii) {
+        const r = Array.isArray(radii) ? radii : [radii];
+        const tl = r[0] || 0, tr = r[1] || tl, br = r[2] || tl, bl = r[3] || tr;
+        this.moveTo(x + tl, y);
+        this.lineTo(x + w - tr, y);
+        this.quadraticCurveTo(x + w, y, x + w, y + tr);
+        this.lineTo(x + w, y + h - br);
+        this.quadraticCurveTo(x + w, y + h, x + w - br, y + h);
+        this.lineTo(x + bl, y + h);
+        this.quadraticCurveTo(x, y + h, x, y + h - bl);
+        this.lineTo(x, y + tl);
+        this.quadraticCurveTo(x, y, x + tl, y);
+        this.closePath();
+      };
+    }
+
+    // ── Init ──
+    checkConnection();
+    refreshAll();
+    setInterval(refreshAll, 3000);
+    setInterval(checkConnection, 10000);
+  </script>
+</body>
+</html>

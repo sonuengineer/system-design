@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Week 8: Saga Pattern — Distributed Transactions</title>
+  <style>
+    :root {
+      --bg-primary: #0f172a; --bg-secondary: #1e293b; --bg-card: #1e293b;
+      --bg-hover: #334155; --border: #334155;
+      --text-primary: #f1f5f9; --text-secondary: #94a3b8; --text-muted: #64748b;
+      --accent: #8b5cf6; --accent-hover: #7c3aed;
+      --green: #22c55e; --yellow: #eab308; --red: #ef4444;
+      --purple: #a855f7; --pink: #ec4899; --orange: #f97316; --cyan: #06b6d4;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg-primary); color: var(--text-primary);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; min-height: 100vh;
+    }
+    .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 20px 0; border-bottom: 1px solid var(--border); margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+    }
+    header h1 { font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
+    header h1 .accent { color: var(--accent); }
+    .badge { background: var(--accent); color: white; padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .architecture {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 20px; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; margin-bottom: 24px; flex-wrap: wrap;
+    }
+    .arch-node { padding: 10px 18px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; text-align: center; min-width: 90px; }
+    .arch-node.orchestrator { background: var(--accent); color: white; }
+    .arch-node.payment { background: var(--green); color: white; }
+    .arch-node.inventory { background: var(--orange); color: white; }
+    .arch-node.broker { background: linear-gradient(135deg, #ec4899, #f97316); color: white; }
+    .arch-arrow { color: var(--text-secondary); font-size: 1.2rem; }
+    .arch-label { font-size: 0.65rem; color: var(--text-muted); margin-top: 4px; }
+    .compensating { font-size: 0.65rem; color: var(--red); margin-top: 2px; font-weight: 600; }
+    .metrics-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 24px;
+    }
+    .metric-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; transition: all 0.3s;
+    }
+    .metric-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .metric-card .label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .metric-card .value { font-size: 1.8rem; font-weight: 700; margin-top: 4px; }
+    .metric-card .value.green { color: var(--green); }
+    .metric-card .value.red { color: var(--red); }
+    .metric-card .value.yellow { color: var(--yellow); }
+    .metric-card .value.purple { color: var(--accent); }
+    .metric-card .sub { font-size: 0.8rem; color: var(--text-secondary); margin-top: 4px; }
+    .metric-card .bar { height: 4px; border-radius: 2px; margin-top: 8px; transition: width 0.5s ease; }
+    .services-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 24px;
+    }
+    .service-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; overflow: hidden;
+    }
+    .service-card .service-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+    }
+    .service-card .service-name { font-weight: 600; font-size: 0.95rem; display: flex; align-items: center; gap: 8px; }
+    .service-card .service-name .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .service-card .service-type {
+      font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; text-transform: uppercase;
+    }
+    .service-card .service-type.orchestrator { background: rgba(139,92,246,0.2); color: var(--accent); }
+    .service-card .service-type.participant { background: rgba(34,197,94,0.2); color: var(--green); }
+    .service-stat { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.85rem; }
+    .service-stat:last-child { border-bottom: none; }
+    .service-stat .stat-label { color: var(--text-secondary); }
+    .service-stat .stat-value { font-weight: 600; }
+    .controls {
+      display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 24px;
+      padding: 16px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; align-items: center;
+    }
+    button, select {
+      background: var(--bg-hover); color: var(--text-primary); border: 1px solid var(--border);
+      padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; font-weight: 500;
+    }
+    button:hover { background: var(--accent); border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); }
+    button.primary:hover { background: var(--accent-hover); }
+    button.danger { background: var(--red); border-color: var(--red); }
+    button.danger:hover { opacity: 0.85; }
+    button.green { background: var(--green); border-color: var(--green); }
+    button.green:hover { opacity: 0.85; }
+    input[type="number"] {
+      background: var(--bg-hover); color: var(--text-primary); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; width: 80px;
+    }
+    .saga-log {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; max-height: 350px; overflow-y: auto; margin-bottom: 24px;
+    }
+    .saga-entry {
+      padding: 8px 16px; border-bottom: 1px solid rgba(255,255,255,0.05); font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 0.75rem; display: flex; gap: 12px; align-items: flex-start;
+    }
+    .saga-entry .entry-time { color: var(--text-muted); min-width: 80px; }
+    .saga-entry .entry-saga { color: var(--accent); min-width: 140px; font-weight: 600; }
+    .saga-entry .entry-step { padding: 1px 6px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; min-width: 90px; text-align: center; }
+    .saga-entry .entry-step.started { background: rgba(234,179,8,0.2); color: var(--yellow); }
+    .saga-entry .entry-step.success { background: rgba(34,197,94,0.2); color: var(--green); }
+    .saga-entry .entry-step.compensating { background: rgba(239,68,68,0.2); color: var(--red); }
+    .saga-entry .entry-msg { color: var(--text-secondary); flex: 1; }
+    .theory-section {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 24px;
+    }
+    .theory-section h2 { font-size: 1rem; margin-bottom: 16px; color: var(--accent); }
+    .theory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+    .theory-card { background: rgba(255,255,255,0.03); border-radius: 8px; padding: 14px; border-left: 3px solid var(--accent); }
+    .theory-card h4 { font-size: 0.85rem; margin-bottom: 6px; }
+    .theory-card p { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.5; }
+    .loading { text-align: center; color: var(--text-muted); padding: 40px; font-size: 0.9rem; }
+    @media (max-width: 768px) {
+      .architecture { flex-direction: column; }
+      .arch-arrow { transform: rotate(90deg); }
+      .controls { flex-direction: column; align-items: stretch; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🔄 <span class="accent">Saga Pattern</span> — Distributed Transactions</h1>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="badge">Week 8</span>
+        <span id="connection-status" class="badge" style="background:var(--yellow);">Checking...</span>
+      </div>
+    </header>
+
+    <!-- Architecture Flow -->
+    <div class="architecture">
+      <div>
+        <div class="arch-node orchestrator">Order Service</div>
+        <div class="arch-label">Saga Orchestrator</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div>
+        <div class="arch-node broker">Kafka / Redpanda</div>
+        <div class="arch-label">8 Topics</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div>
+        <div class="arch-node payment">💳 Payment</div>
+        <div class="arch-label">20% fail rate</div>
+        <div class="compensating">↩ Refund</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div>
+        <div class="arch-node inventory">📦 Inventory</div>
+        <div class="arch-label">15% fail rate</div>
+        <div class="compensating">↩ Release</div>
+      </div>
+    </div>
+
+    <!-- Metrics -->
+    <div class="metrics-grid" id="global-metrics">
+      <div class="metric-card">
+        <div class="label">Sagas Started</div>
+        <div class="value purple" id="total-created">0</div>
+        <div class="sub">total</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">✅ Completed</div>
+        <div class="value green" id="total-completed">0</div>
+        <div class="sub">all steps succeeded</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">❌ Cancelled</div>
+        <div class="value red" id="total-cancelled">0</div>
+        <div class="sub">compensated</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">🔁 Refunds</div>
+        <div class="value yellow" id="total-refunds">0</div>
+        <div class="sub">payment refunds</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Active Sagas</div>
+        <div class="value" id="active-sagas">0</div>
+        <div class="sub">in progress</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Success Rate</div>
+        <div class="value" id="success-rate">0%</div>
+        <div class="sub" id="success-rate-sub">of completed sagas</div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <label>Create Order:</label>
+      <button class="primary" onclick="createOrder()">⚡ Start Saga</button>
+      <button onclick="batchOrders()">📦 Batch (10)</button>
+      <label>Payment Fail Rate:</label>
+      <input type="number" id="pay-fail-rate" value="0.2" min="0" max="1" step="0.05" style="width:60px;">
+      <button class="green" onclick="setPaymentFailRate()">Set</button>
+      <label>Inventory Fail Rate:</label>
+      <input type="number" id="inv-fail-rate" value="0.15" min="0" max="1" step="0.05" style="width:60px;">
+      <button class="green" onclick="setInventoryFailRate()">Set</button>
+      <button onclick="refreshAll()">🔄 Refresh</button>
+    </div>
+
+    <!-- Service Cards -->
+    <div class="services-grid" id="services-grid"></div>
+
+    <!-- Saga Event Log -->
+    <h2 style="font-size:1.1rem;margin-bottom:12px;">📋 Saga Event Log</h2>
+    <div class="saga-log" id="saga-log">
+      <div class="loading">Waiting for saga events...</div>
+    </div>
+
+    <!-- Theory -->
+    <div class="theory-section">
+      <h2>📖 Saga Pattern — Distributed Transactions in Microservices</h2>
+      <div class="theory-grid">
+        <div class="theory-card">
+          <h4>🔷 What is a Saga?</h4>
+          <p>A saga is a sequence of local transactions where each step publishes an event. If a step fails, compensating transactions undo previous steps. This maintains data consistency without distributed locks (2PC).</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 Orchestration vs Choreography</h4>
+          <p><strong>Orchestration</strong> (used here): A central orchestrator tells each service what to do. Easier to manage and monitor. <strong>Choreography</strong>: Each service reacts to events and decides what to do next — more decentralized.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 Compensating Transactions</h4>
+          <p>When a step fails, earlier steps must be undone. Payment→Refund. Inventory→Release. These compensating operations must be semantically equivalent to "undoing" the original action.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 Kafka for Saga Communication</h4>
+          <p>Kafka provides durable, ordered event storage. Saga orchestrator publishes commands and listens for results. If a service crashes, Kafka replays unprocessed messages when it recovers.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 Idempotency in Sagas</h4>
+          <p>Compensating transactions may be executed multiple times (e.g., if orchestrator crashes after publishing refund but before updating state). Services must handle duplicate compensating operations safely.</p>
+        </div>
+        <div class="theory-card">
+          <h4>🔷 Real-World: E-Commerce</h4>
+          <p>Amazon uses sagas for order processing: create order → charge card → reserve inventory → ship. If shipping fails: release inventory → refund card → cancel order. Each step is a local transaction.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SERVICES = [
+      { name: "Order Orchestrator", port: 3001, type: "orchestrator", color: "#8b5cf6", endpoint: "stats" },
+      { name: "Payment Service", port: 3002, type: "participant", color: "#22c55e", endpoint: "stats" },
+      { name: "Inventory Service", port: 3003, type: "participant", color: "#f97316", endpoint: "stats" },
+    ];
+    let statsCache = {};
+    let eventBuffer = [];
+
+    async function fetchJson(port, path) {
+      try {
+        const res = await fetch(`http://localhost:${port}${path}`);
+        if (!res.ok) return null;
+        return await res.json();
+      } catch { return null; }
+    }
+
+    function updateGlobalMetrics() {
+      const order = statsCache["3001"];
+      const payment = statsCache["3002"];
+      const inventory = statsCache["3003"];
+      const created = order?.created || 0;
+      const completed = order?.completed || 0;
+      const cancelled = order?.cancelled || 0;
+      const refunds = payment?.refunded || 0;
+      const active = order?.activeSagas || 0;
+      document.getElementById("total-created").textContent = created;
+      document.getElementById("total-completed").textContent = completed;
+      document.getElementById("total-cancelled").textContent = cancelled;
+      document.getElementById("total-refunds").textContent = refunds;
+      document.getElementById("active-sagas").textContent = active;
+      const total = completed + cancelled;
+      document.getElementById("success-rate").textContent = total > 0 ? Math.round(completed / total * 100) + "%" : "0%";
+    }
+
+    function updateServiceCards() {
+      const grid = document.getElementById("services-grid");
+      let html = "";
+      for (const svc of SERVICES) {
+        const data = statsCache[String(svc.port)];
+        if (!data) {
+          html += `<div class="service-card" style="opacity:0.5;"><div class="service-header"><div class="service-name"><span class="dot" style="background:${svc.color}"></span>${svc.name}</div><span class="service-type ${svc.type}">${svc.type}</span></div><div style="color:var(--text-muted);padding:12px;text-align:center;">Waiting...</div></div>`;
+          continue;
+        }
+        let rows = "";
+        for (const [key, val] of Object.entries(data)) {
+          if (typeof val === "number" && !key.includes("time") && key !== "service" && key !== "startTime") {
+            const label = key.replace(/([A-Z])/g, " $1").replace(/^./, s => s.toUpperCase());
+            rows += `<div class="service-stat"><span class="stat-label">${label}</span><span class="stat-value">${typeof val === "number" ? val.toLocaleString() : val}</span></div>`;
+          }
+        }
+        html += `<div class="service-card"><div class="service-header"><div class="service-name"><span class="dot" style="background:${svc.color}"></span>${svc.name}</div><span class="service-type ${svc.type}">${svc.type}</span></div>${rows}</div>`;
+      }
+      grid.innerHTML = html;
+    }
+
+    function updateEventLog() {
+      const log = document.getElementById("saga-log");
+      if (eventBuffer.length === 0) {
+        log.innerHTML = '<div class="loading">Waiting for saga events...</div>';
+        return;
+      }
+      log.innerHTML = eventBuffer.slice(0, 100).map(e => {
+        const time = new Date(e.timestamp).toLocaleTimeString();
+        const stepClass = e.step === "STARTED" ? "started" : e.status === "COMPENSATING" ? "compensating" : "success";
+        return `<div class="saga-entry">
+          <span class="entry-time">${time}</span>
+          <span class="entry-saga">${e.sagaId?.substring(0, 16) || '...'}</span>
+          <span class="entry-step ${stepClass}">${e.step}</span>
+          <span class="entry-msg">${e.detail}</span>
+        </div>`;
+      }).join("");
+    }
+
+    async function refreshAll() {
+      for (const svc of SERVICES) {
+        const data = await fetchJson(svc.port, "/" + svc.endpoint);
+        if (data) statsCache[String(svc.port)] = data;
+      }
+      const logData = await fetchJson(3001, "/log");
+      if (logData?.entries) {
+        for (const e of logData.entries) {
+          eventBuffer.unshift(e);
+        }
+      }
+      if (eventBuffer.length > 200) eventBuffer = eventBuffer.slice(0, 200);
+      updateGlobalMetrics();
+      updateServiceCards();
+      updateEventLog();
+    }
+
+    async function createOrder() {
+      const res = await fetchJson(3001, "/orders");
+      if (res) {
+        eventBuffer.unshift({ timestamp: new Date().toISOString(), sagaId: res.sagaId, step: "order-created", status: "STARTED", detail: `Saga started: $${res.order.total}` });
+        await refreshAll();
+      }
+    }
+
+    async function batchOrders() {
+      const res = await fetchJson(3001, "/orders/batch");
+      if (res) {
+        eventBuffer.unshift({ timestamp: new Date().toISOString(), sagaId: "BATCH", step: "batch", status: "STARTED", detail: `${res.count} sagas started` });
+        await refreshAll();
+      }
+    }
+
+    async function setPaymentFailRate() {
+      const rate = parseFloat(document.getElementById("pay-fail-rate").value);
+      await fetch("http://localhost:3002/fail-rate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rate }) });
+    }
+
+    async function setInventoryFailRate() {
+      const rate = parseFloat(document.getElementById("inv-fail-rate").value);
+      await fetch("http://localhost:3003/fail-rate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rate }) });
+    }
+
+    async function checkConnection() {
+      const status = document.getElementById("connection-status");
+      const healthy = await fetchJson(3001, "/health");
+      status.textContent = healthy ? "● Connected" : "● Disconnected";
+      status.style.background = healthy ? "#22c55e" : "#ef4444";
+    }
+
+    checkConnection();
+    refreshAll();
+    setInterval(refreshAll, 3000);
+    setInterval(checkConnection, 10000);
+  </script>
+</body>
+</html>

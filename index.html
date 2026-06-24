@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System Design — 13-Week Hands-On Course</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0c14;--panel:#111827;--card:#1a2035;--card2:#1f2947;--accent:#7c3aed;--accent2:#06b6d4;--green:#10b981;--text:#f1f5f9;--muted:#64748b;--border:#1e293b}
+body{background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;line-height:1.6}
+a{color:var(--accent2);text-decoration:none}a:hover{text-decoration:underline}
+.top{background:rgba(10,12,20,.97);border-bottom:1px solid var(--border);padding:14px 22px;position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.logo{font-size:1.2rem;font-weight:800;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.top a.back{font-size:.78rem;color:var(--muted)}
+.wrap{max-width:1150px;margin:0 auto;padding:24px 22px 60px;display:grid;grid-template-columns:260px 1fr;gap:26px}
+.side{position:sticky;top:80px;align-self:start;max-height:calc(100vh - 100px);overflow:auto}
+.side h3{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
+.wk{display:block;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:9px 12px;margin-bottom:7px;font-size:.8rem;color:var(--text);transition:.15s}
+.wk:hover{border-color:var(--accent);text-decoration:none}
+.wk b{color:var(--accent2)}
+.hero{background:linear-gradient(135deg,#1a1040,#0f1a30);border:1px solid var(--accent);border-radius:14px;padding:20px;margin-bottom:20px}
+.hero h1{font-size:1.5rem;margin-bottom:6px}
+.hero p{color:var(--muted);font-size:.86rem}
+.links{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:7px 13px;font-size:.76rem;font-weight:700;color:var(--text)}
+.btn:hover{border-color:var(--accent);text-decoration:none}
+.btn.p{background:var(--accent);border-color:var(--accent);color:#fff}
+#guide{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:26px}
+#guide h1,#guide h2,#guide h3{margin:22px 0 10px;line-height:1.3}
+#guide h1{font-size:1.5rem;border-bottom:1px solid var(--border);padding-bottom:8px}
+#guide h2{font-size:1.2rem;color:#c4b5fd}
+#guide h3{font-size:1rem;color:var(--accent2)}
+#guide p,#guide li{font-size:.88rem;color:#cbd5e1}
+#guide ul,#guide ol{padding-left:22px;margin:8px 0}
+#guide code{background:#0a0e1a;border:1px solid var(--border);border-radius:5px;padding:2px 6px;font-size:.82rem;color:#fcd34d}
+#guide pre{background:#0a0e1a;border:1px solid var(--border);border-radius:9px;padding:14px;overflow:auto;margin:12px 0}
+#guide pre code{border:none;background:none;color:#cbd5e1;padding:0}
+#guide a{color:var(--accent2)}
+#guide blockquote{border-left:3px solid var(--accent);padding-left:14px;color:var(--muted);margin:12px 0}
+#guide img{max-width:100%;border-radius:8px}
+#guide table{border-collapse:collapse;margin:12px 0;font-size:.84rem}
+#guide th,#guide td{border:1px solid var(--border);padding:7px 11px}
+.loading{color:var(--muted);font-size:.85rem}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}.side{position:static;max-height:none}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo">&#127959;&#65039; System Design — 13-Week Course</div>
+  <a class="back" href="https://sonuengineer.github.io/jobAi/">&larr; Back to Job GPS</a>
+</div>
+<div class="wrap">
+  <div class="side">
+    <h3>13 Weeks</h3>
+    <div id="weeks"></div>
+    <h3 style="margin-top:18px">Files</h3>
+    <a class="wk" href="https://github.com/sonuengineer/system-design/blob/main/goal.md" target="_blank">&#127919; goal.md</a>
+    <a class="wk" href="https://github.com/sonuengineer/system-design/blob/main/modern_system_design_architecture.svg" target="_blank">&#128506;&#65039; Architecture diagram</a>
+    <a class="wk" href="https://github.com/sonuengineer/system-design" target="_blank">&#128187; Full repo on GitHub</a>
+  </div>
+  <div class="main">
+    <div class="hero">
+      <h1>Modern System Design with Node.js</h1>
+      <p>A hands-on, week-by-week build: Docker foundations through Kubernetes — load balancing, caching, replication, consistent hashing, Kafka, outbox &amp; saga patterns, idempotency, tracing, monitoring, and more.</p>
+      <div class="links">
+        <a class="btn p" href="https://github.com/sonuengineer/system-design" target="_blank">View on GitHub</a>
+        <a class="btn" href="https://sonuengineer.github.io/jobAi/">All Job GPS tracks</a>
+      </div>
+    </div>
+    <div id="guide"><p class="loading">Loading the complete guide&hellip; (if it does not load, <a href="https://github.com/sonuengineer/system-design/blob/main/system-design-nodejs-complete-guide.md" target="_blank">read it on GitHub</a>)</p></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+var WEEKS = [
+  ["Week 1_Docker_Node.js_Foundation","1","Docker + Node.js Foundation"],
+  ["Week 2_Load Balancing","2","Load Balancing"],
+  ["Week 3Redis Cache","3","Redis Cache"],
+  ["Week 4 PostgreSQL Replication","4","PostgreSQL Replication"],
+  ["Week 5 Consistent Hashing","5","Consistent Hashing"],
+  ["Week 6Kafka","6","Kafka"],
+  ["Week 7Outbox Pattern","7","Outbox Pattern"],
+  ["Week 8Saga Pattern","8","Saga Pattern"],
+  ["Week 9Idempotency","9","Idempotency"],
+  ["Week 10Distributed Tracing","10","Distributed Tracing"],
+  ["Week 11Monitoring","11","Monitoring"],
+  ["Week 12 AWS Locally","12","AWS Locally"],
+  ["Week 13Kubernetes","13","Kubernetes"]
+];
+(function () {
+  var box = document.getElementById("weeks");
+  var html = "";
+  for (var i = 0; i < WEEKS.length; i++) {
+    var url = "https://github.com/sonuengineer/system-design/tree/main/" + encodeURIComponent(WEEKS[i][0]);
+    html += "<a class='wk' href='" + url + "' target='_blank'><b>W" + WEEKS[i][1] + "</b> &middot; " + WEEKS[i][2] + "</a>";
+  }
+  box.innerHTML = html;
+})();
+fetch("system-design-nodejs-complete-guide.md")
+  .then(function (r) { if (!r.ok) throw new Error("fetch failed"); return r.text(); })
+  .then(function (md) {
+    document.getElementById("guide").innerHTML = marked.parse(md);
+  })
+  .catch(function () {
+    document.getElementById("guide").innerHTML = "<p class='loading'>Could not load the guide inline. <a href='https://github.com/sonuengineer/system-design/blob/main/system-design-nodejs-complete-guide.md' target='_blank'>Read it on GitHub &rarr;</a></p>";
+  });
+</script>
+</body>
+</html>
